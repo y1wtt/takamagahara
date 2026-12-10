@@ -6,3 +6,37 @@ service:
 
 config:
   inClusterContextName: suzunaan
+
+initContainers:
+  - name: install-headlamp-sidebar
+    image: ghcr.io/headlamp-k8s/headlamp:v0.46.0@sha256:8a0ef97527544baa2b35825940ddf4db6e2d09c30cd5aa31fd269ff604cc8b75
+    command: ["/bin/sh", "-ec"]
+    args:
+      - |
+        cd /bundle
+        wget -T 30 -O release.tar.gz https://github.com/y1wtt/headlamp-ui-improve/releases/download/v0.3.0/headlamp-ui-improve-0.3.0.tar.gz
+        echo '8d943bb512f13dc911864f3921514c626e271ccf65ad8a845ccd3d2a858488e4  release.tar.gz' | sha256sum -c -
+        tar -xzf release.tar.gz
+        rm release.tar.gz
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 100
+      runAsGroup: 101
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    volumeMounts:
+      - name: sidebar-plugin
+        mountPath: /bundle
+
+volumes:
+  - name: sidebar-plugin
+    emptyDir:
+      sizeLimit: 2Mi
+
+volumeMounts:
+  - name: sidebar-plugin
+    subPath: headlamp-sidebar
+    mountPath: /headlamp/plugins/headlamp-sidebar
+    readOnly: true
