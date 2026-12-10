@@ -1,0 +1,8 @@
+clusterRoleBinding:
+  create: false
+
+service:
+  type: ClusterIP
+
+config:
+  inClusterContextName: suzunaan
