@@ -1,0 +1,56 @@
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: app-vips
+spec:
+  blocks:
+    - start: 10.20.0.1
+      stop: 10.20.0.254
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: app-vips
+  labels:
+    advertise: app-vips
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses: [LoadBalancerIP]
+      selector:
+        matchExpressions:
+          - key: io.kubernetes.service.name
+            operator: Exists
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: ix-app-vips
+spec:
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchLabels:
+          advertise: app-vips
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: worker-app-vips
+spec:
+  nodeSelector:
+    matchExpressions:
+      - key: kubernetes.io/hostname
+        operator: In
+        values: [fujiwara-no-mokou, kaguya-houraisan, eirin-yagokoro]
+  bgpInstances:
+    - name: services
+      localASN: 64514
+      peers:
+        - name: ix-primary
+          peerASN: 64512
+          peerAddress: 10.20.20.253
+          peerConfigRef:
+            name: ix-app-vips
