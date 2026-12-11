@@ -9,6 +9,12 @@ spec:
     privateKeySecretRef:
       name: suzunaan-ingress-acme-account
     solvers:
+      # Cilium redirects this host to HTTPS. The challenge must exist on the TLS Ingress.
+      - selector:
+          dnsNames: [headlamp.suzunaan.internal]
+        http01:
+          ingress:
+            name: headlamp
       - selector:
           dnsZones: [suzunaan.internal]
         http01:

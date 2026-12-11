@@ -20,9 +20,17 @@ spec:
       targetRevision: main
       ref: values
       path: suzunaan/headlamp/resources
+  ignoreDifferences:
+    - group: networking.k8s.io
+      kind: Ingress
+      namespace: headlamp
+      name: headlamp
+      jqPathExpressions:
+        - '.spec.rules[]?.http.paths[]? | select(.path | startswith("/.well-known/acme-challenge/"))'
   syncPolicy:
     automated:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
