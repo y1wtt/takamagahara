@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tinydns
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: tinydns}
+  template:
+    metadata:
+      labels: {app: tinydns}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: {app: tinydns}
+      containers:
+        - name: udp
+          image: &image ghcr.io/y1wtt/takamagahara/tinydns@sha256:02922c5a6bc34b8bfebe89bc07bc54b8638280b1b333ddff1cb81f35d025a56d
+          ports:
+            - {name: dns-udp, containerPort: 53, protocol: UDP}
+          securityContext: &security
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_BIND_SERVICE, SYS_CHROOT, SETGID, SETUID]
+          resources: &resources
+            requests: {cpu: 5m, memory: 8Mi}
+            limits: {memory: 48Mi}
+        - name: tcp
+          image: *image
+          command: [tcpserver, "-HR", "-l", "0", "0.0.0.0", "53", axfrdns]
+          ports:
+            - {name: dns-tcp, containerPort: 53, protocol: TCP}
+          readinessProbe:
+            tcpSocket: {port: dns-tcp}
+          securityContext: *security
+          resources: *resources
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tinydns
+  annotations:
+    lbipam.cilium.io/ips: "10.20.0.2"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  selector: {app: tinydns}
+  ports:
+    - {name: dns-udp, port: 53, protocol: UDP, targetPort: dns-udp}
+    - {name: dns-tcp, port: 53, protocol: TCP, targetPort: dns-tcp}
