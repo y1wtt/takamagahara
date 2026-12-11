@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: samba
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: samba
+  template:
+    metadata:
+      labels:
+        app: samba
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: samba
+          image: quay.io/samba.org/samba-server@sha256:978fe555c251a7fa4369ba69cca48ebfd7b64a44af443da1177c18f1d85aafad
+          command: ["/bin/sh", "/opt/samba/start.sh"]
+          ports:
+            - name: smb
+              containerPort: 445
+          readinessProbe:
+            exec:
+              command: ["smbcontrol", "-t", "2", "smbd", "ping"]
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /share
+            - name: config
+              mountPath: /etc/samba/smb.conf
+              subPath: smb.conf
+              readOnly: true
+            - name: config
+              mountPath: /opt/samba
+              readOnly: true
+            - name: credentials
+              mountPath: /run/samba-auth
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: samba-data
+        - name: config
+          configMap:
+            name: samba
+        - name: credentials
+          secret:
+            secretName: samba-auth
+            defaultMode: 0400

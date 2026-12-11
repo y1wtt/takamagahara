@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: samba
+data:
+  smb.conf: |
+    [global]
+    server role = standalone server
+    security = user
+    server min protocol = SMB3
+    server smb encrypt = required
+    disable netbios = yes
+    smb ports = 445
+    map to guest = Never
+    hosts allow = 172.18.0.0/255.255.255.0
+    load printers = no
+    disable spoolss = yes
+    printing = bsd
+    printcap name = /dev/null
+
+    [ceph]
+    path = /share
+    guest ok = no
+    read only = no
+    valid users = y1wtt
+  start.sh: |
+    set -eu
+    if ! getent passwd y1wtt >/dev/null; then
+      useradd --uid 11001 --user-group --no-create-home --shell /sbin/nologin y1wtt
+    fi
+    chown y1wtt:y1wtt /share
+    chmod 0770 /share
+    password=$(cat /run/samba-auth/password)
+    test -n "$password"
+    printf '%s\n%s\n' "$password" "$password" | smbpasswd -c /etc/samba/smb.conf -s -a y1wtt
+    unset password
+    exec smbd --foreground --no-process-group --configfile=/etc/samba/smb.conf

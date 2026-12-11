@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: samba
+  annotations:
+    lbipam.cilium.io/ips: "10.20.0.3"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Local
+  loadBalancerSourceRanges:
+    - 172.18.0.0/24
+  selector:
+    app: samba
+  ports:
+    - name: smb
+      port: 445
+      targetPort: smb
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: samba-lan
+spec:
+  podSelector:
+    matchLabels:
+      app: samba
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 172.18.0.0/24
+      ports:
+        - port: 445
+          protocol: TCP
