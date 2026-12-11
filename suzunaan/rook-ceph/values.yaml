@@ -50,7 +50,7 @@ cephECBlockPools:
           dataChunks: 2
           codingChunks: 1
         parameters:
-          min_size: "3"
+          min_size: "2"
     parameters:
       clusterID: rook-ceph
       imageFeatures: layering
