@@ -5,6 +5,9 @@ metadata:
   namespace: argocd
 spec:
   secretName: argocd-server-tls
+  secretTemplate:
+    labels:
+      app.kubernetes.io/part-of: argocd
   dnsNames: [argocd.suzunaan.internal]
   issuerRef:
     kind: ClusterIssuer
