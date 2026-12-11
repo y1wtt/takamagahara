@@ -16,5 +16,6 @@ services:
       - ${HOME}/.local/share/suzunaan-step-ca/db:/database
     read_only: true
     cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]
     restart: unless-stopped
