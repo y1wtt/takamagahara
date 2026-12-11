@@ -1,0 +1,62 @@
+operatorNamespace: rook-ceph
+
+cephImage:
+  repository: quay.io/ceph/ceph
+  tag: v20.2.4
+
+toolbox:
+  enabled: true
+
+cephClusterSpec:
+  mon:
+    count: 3
+    allowMultiplePerNode: false
+  mgr:
+    count: 2
+    allowMultiplePerNode: false
+  dashboard:
+    enabled: false
+  storage:
+    useAllNodes: false
+    useAllDevices: false
+    nodes:
+      - name: fujiwara-no-mokou
+        devices:
+          - name: /dev/disk/by-id/wwn-0x50000398ebd01c22
+      - name: kaguya-houraisan
+        devices:
+          - name: /dev/disk/by-id/wwn-0x50000398eba825eb
+      - name: eirin-yagokoro
+        devices:
+          - name: /dev/disk/by-id/wwn-0x50000398eba825e8
+
+cephBlockPools: []
+cephFileSystems: []
+cephObjectStores: []
+
+cephECBlockPools:
+  - name: ceph-hdd-ec21
+    spec:
+      metadataPool:
+        failureDomain: host
+        deviceClass: hdd
+        replicated:
+          size: 3
+          requireSafeReplicaSize: true
+      dataPool:
+        failureDomain: host
+        deviceClass: hdd
+        erasureCoded:
+          dataChunks: 2
+          codingChunks: 1
+        parameters:
+          min_size: "3"
+    parameters:
+      clusterID: rook-ceph
+      imageFeatures: layering
+    storageClass:
+      enabled: true
+      name: ceph-hdd-ec21
+      isDefault: false
+      reclaimPolicy: Retain
+      allowVolumeExpansion: true

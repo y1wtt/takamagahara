@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rook-ceph-csi
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rook-ceph
+  source:
+    repoURL: https://ceph.github.io/ceph-csi-operator
+    chart: ceph-csi-drivers
+    targetRevision: 1.1.0
+    helm:
+      releaseName: rook-ceph-csi
+      valuesObject:
+        drivers:
+          rbd:
+            name: rook-ceph.rbd.csi.ceph.com
+          cephfs:
+            enabled: false
+          nfs:
+            enabled: false
+          nvmeof:
+            enabled: false
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
