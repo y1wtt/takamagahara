@@ -17,7 +17,7 @@ jobs:
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          image="ghcr.io/y1wtt/suzunaan-tinydns:${GITHUB_SHA}"
-          docker build --tag "$image" suzunaan/dns/image
+          image="ghcr.io/y1wtt/takamagahara/tinydns:${GITHUB_SHA}"
+          docker build --provenance=false --tag "$image" suzunaan/dns/image
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$image"
