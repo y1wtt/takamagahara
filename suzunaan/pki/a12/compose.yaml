@@ -1,0 +1,20 @@
+name: suzunaan-step-ca
+
+services:
+  step-ca:
+    image: smallstep/step-ca@sha256:e9e8fa3262bf37b130962ffddbf6a64ac188f0bbb80959cf3ddc04c6bf294c3d
+    user: "1000:1000"
+    entrypoint: ["/usr/local/bin/step-ca"]
+    command: ["/config/ca.json", "--password-file", "/pki/password"]
+    ports: ["10.254.254.254:443:8443/tcp"]
+    volumes:
+      - ./ca.json:/config/ca.json:ro
+      - ${HOME}/.local/share/suzunaan-step-ca/root.crt:/pki/root.crt:ro
+      - ${HOME}/.local/share/suzunaan-step-ca/intermediate.crt:/pki/intermediate.crt:ro
+      - ${HOME}/.local/share/suzunaan-step-ca/intermediate.key:/pki/intermediate.key:ro
+      - ${HOME}/.local/share/suzunaan-step-ca/password:/pki/password:ro
+      - ${HOME}/.local/share/suzunaan-step-ca/db:/database
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped

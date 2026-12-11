@@ -1,0 +1,27 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-server-tls
+  namespace: argocd
+spec:
+  secretName: argocd-server-tls
+  dnsNames: [argocd.suzunaan.internal]
+  issuerRef:
+    kind: ClusterIssuer
+    name: suzunaan-ingress
+  privateKey:
+    rotationPolicy: Always
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: headlamp-ingress-tls
+  namespace: headlamp
+spec:
+  secretName: headlamp-ingress-tls
+  dnsNames: [headlamp.suzunaan.internal]
+  issuerRef:
+    kind: ClusterIssuer
+    name: suzunaan-ingress
+  privateKey:
+    rotationPolicy: Always

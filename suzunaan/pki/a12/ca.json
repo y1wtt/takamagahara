@@ -1,0 +1,21 @@
+{
+  "root": "/pki/root.crt",
+  "crt": "/pki/intermediate.crt",
+  "key": "/pki/intermediate.key",
+  "address": ":8443",
+  "dnsNames": ["ca.suzunaan.internal"],
+  "db": {"type": "badgerv2", "dataSource": "/database"},
+  "authority": {
+    "policy": {"x509": {"allow": {"dns": ["*.suzunaan.internal"]}}},
+    "provisioners": [{
+      "type": "ACME",
+      "name": "ingress",
+      "challenges": ["http-01"],
+      "claims": {
+        "defaultTLSCertDuration": "720h",
+        "minTLSCertDuration": "5m",
+        "maxTLSCertDuration": "2160h"
+      }
+    }]
+  }
+}

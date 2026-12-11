@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: suzunaan-ingress
+spec:
+  acme:
+    server: https://ca.suzunaan.internal/acme/ingress/directory
+    caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJ1akNDQVVDZ0F3SUJBZ0lVWEs3cGRWK3U2VStVcmlKUFZSWjErUkZTRjZNd0NnWUlLb1pJemowRUF3TXcKR3pFWk1CY0dBMVVFQXd3UVUzVjZkVzVoWVc0Z1VtOXZkQ0JEUVRBZUZ3MHlOakV5TVRFd01qSTNORGhhRncwegpOakV5TURnd01qTXlORGhhTUJzeEdUQVhCZ05WQkFNTUVGTjFlblZ1WVdGdUlGSnZiM1FnUTBFd2RqQVFCZ2NxCmhrak9QUUlCQmdVcmdRUUFJZ05pQUFSV0RSaHVPWXIzZFE5YkkvMHkweG1aZmV3YURWYWRzNlgxYlhmMjlPNTAKRThOUnhZVjVBNDUrNmkzTjl3My9YT0pLWTZLRWhKYzhHcUV4emM0dFFFeEo0b21oN2tBd3hJUGdqWThlMUN0OQo2cVN2Sk5tbEtlWHdxS1RHaEZvaTNxK2pSVEJETUJJR0ExVWRFd0VCL3dRSU1BWUJBZjhDQVFFd0RnWURWUjBQCkFRSC9CQVFEQWdFR01CMEdBMVVkRGdRV0JCU0JHNm9XZStiVHVRTkw0elgrZE9LNGlmYTFYakFLQmdncWhrak8KUFFRREF3Tm9BREJsQWpBUmN6Ly94RVFFWStDdmdDaWpHTWJ5OHhZMGhBaXNPUGlEcUlqREZWU1pXZVQxMU9TVApVMmRpaVdnSys3eU9rZU1DTVFEZHpTRWdqUXdzTUxLSGp0WmZHZ2xHM3E1MEI0eWxPdDVZTEtOZU03SWt4dE5lCmJFT3RUQ2N4WnhLaHdScmxnSVU9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+    privateKeySecretRef:
+      name: suzunaan-ingress-acme-account
+    solvers:
+      - selector:
+          dnsZones: [suzunaan.internal]
+        http01:
+          ingress:
+            ingressClassName: cilium
