@@ -4,6 +4,15 @@ clusterRoleBinding:
 service:
   type: ClusterIP
 
+ingress:
+  enabled: true
+  ingressClassName: cilium
+  hosts:
+    - host: headlamp.suzunaan.internal
+      paths:
+        - path: /
+          type: Prefix
+
 config:
   inClusterContextName: suzunaan
 

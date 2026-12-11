@@ -4,5 +4,6 @@ namespace: argocd
 resources:
   # Argo CD v3.6.6
   - https://raw.githubusercontent.com/argoproj/argo-cd/3d73af9026d331c8f939192cf76d7114dd39d8b7/manifests/install.yaml
+  - ingress.yaml
 patches:
   - path: resource-exclusions.yaml
