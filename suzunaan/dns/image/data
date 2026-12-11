@@ -1,0 +1,6 @@
+Zsuzunaan.internal:ns1.suzunaan.internal:hostmaster.suzunaan.internal:2026121101:3600:600:1209600:300:300
+&suzunaan.internal:10.254.254.254:ns1.suzunaan.internal:300
+&suzunaan.internal:10.20.0.2:ns2.suzunaan.internal:300
++ca.suzunaan.internal:10.254.254.254:300
++argocd.suzunaan.internal:10.20.0.1:300
++headlamp.suzunaan.internal:10.20.0.1:300

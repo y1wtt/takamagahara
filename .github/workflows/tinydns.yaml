@@ -1,0 +1,23 @@
+name: Build suzunaan tinydns
+on:
+  push:
+    branches: [main]
+    paths: ["suzunaan/dns/image/**", ".github/workflows/tinydns.yaml"]
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and publish the zone image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/y1wtt/suzunaan-tinydns:${GITHUB_SHA}"
+          docker build --tag "$image" suzunaan/dns/image
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"

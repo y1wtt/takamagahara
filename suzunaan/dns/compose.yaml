@@ -1,0 +1,19 @@
+name: suzunaan-dns
+
+x-server: &server
+  image: local/suzunaan-tinydns
+  build: ./image
+  restart: unless-stopped
+  read_only: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  cap_add: [NET_BIND_SERVICE, SYS_CHROOT, SETGID, SETUID]
+
+services:
+  udp:
+    <<: *server
+    ports: ["10.254.254.254:53:53/udp"]
+  tcp:
+    <<: *server
+    command: ["tcpserver", "-HR", "-l", "0", "0.0.0.0", "53", "axfrdns"]
+    ports: ["10.254.254.254:53:53/tcp"]
