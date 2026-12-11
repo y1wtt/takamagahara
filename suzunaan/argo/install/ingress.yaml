@@ -6,6 +6,10 @@ metadata:
     ingress.cilium.io/tls-passthrough: "enabled"
 spec:
   ingressClassName: cilium
+  tls:
+    - hosts:
+        - argocd.suzunaan.internal
+      secretName: argocd-server-tls
   rules:
     - host: argocd.suzunaan.internal
       http:

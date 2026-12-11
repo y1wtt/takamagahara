@@ -12,6 +12,10 @@ ingress:
       paths:
         - path: /
           type: Prefix
+  tls:
+    - hosts:
+        - headlamp.suzunaan.internal
+      secretName: headlamp-ingress-tls
 
 config:
   inClusterContextName: suzunaan
