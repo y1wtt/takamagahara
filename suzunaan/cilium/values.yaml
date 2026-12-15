@@ -36,3 +36,7 @@ hubble:
       className: cilium
       hosts:
         - hubble.suzunaan.internal
+      tls:
+        - hosts:
+            - hubble.suzunaan.internal
+          secretName: hubble-ui-ingress-tls
