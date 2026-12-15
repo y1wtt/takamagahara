@@ -40,6 +40,11 @@ spec:
       name: hubble-server-certs
       namespace: kube-system
       jsonPointers: [/data]
+    - group: ""
+      kind: Secret
+      name: hubble-relay-client-certs
+      namespace: kube-system
+      jsonPointers: [/data]
   syncPolicy:
     automated:
       selfHeal: true
