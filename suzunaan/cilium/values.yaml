@@ -33,5 +33,6 @@ hubble:
     enabled: true
     ingress:
       enabled: true
+      className: cilium
       hosts:
         - hubble.suzunaan.internal
