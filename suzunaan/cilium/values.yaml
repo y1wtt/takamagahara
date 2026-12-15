@@ -24,3 +24,14 @@ rollOutCiliumPods: true
 operator:
   replicas: 1
   rollOutPods: true
+
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+    ingress:
+      enabled: true
+      hosts:
+        - hubble.suzunaan.internal
