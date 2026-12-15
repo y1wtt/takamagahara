@@ -24,6 +24,12 @@ spec:
       path: suzunaan/cilium/resources
   # Helm renders fresh key material without a live lookup. Keep the bootstrap identities.
   ignoreDifferences:
+    - group: networking.k8s.io
+      kind: Ingress
+      namespace: kube-system
+      name: hubble-ui
+      jqPathExpressions:
+        - '.spec.rules[]?.http.paths[]? | select(.path | startswith("/.well-known/acme-challenge/"))'
     - group: ""
       kind: Secret
       name: cilium-ca
