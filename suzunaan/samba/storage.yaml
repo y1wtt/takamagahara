@@ -10,4 +10,4 @@ spec:
   storageClassName: ceph-hdd-ec21
   resources:
     requests:
-      storage: 1Ti
+      storage: 8Ti
