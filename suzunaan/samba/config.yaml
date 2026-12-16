@@ -23,13 +23,29 @@ data:
     guest ok = no
     read only = no
     valid users = y1wtt
+    hide files = /.recycle/
+    vfs objects = recycle catia
+    recycle:repository = .recycle/%u
+    recycle:keeptree = yes
+    recycle:versions = yes
+    recycle:directory_mode = 0700
+    recycle:subdir_mode = 0700
+    catia:mappings = 0x22:0xf022,0x2a:0xf02a,0x3a:0xf03a,0x3c:0xf03c,0x3e:0xf03e,0x3f:0xf03f,0x5c:0xf05c,0x7c:0xf07c
   start.sh: |
     set -eu
+    testparm -s /etc/samba/smb.conf >/dev/null
     if ! getent passwd y1wtt >/dev/null; then
       useradd --uid 11001 --user-group --no-create-home --shell /sbin/nologin y1wtt
     fi
     chown y1wtt:y1wtt /share
     chmod 0770 /share
+    # The shared parent is searchable but only root can list or create bins.
+    if [ -L /share/.recycle ] || [ -L /share/.recycle/y1wtt ]; then
+      echo "Unexpected symlink in Samba recycle path" >&2
+      exit 1
+    fi
+    install -d -m 0711 -o root -g root /share/.recycle
+    install -d -m 0700 -o y1wtt -g y1wtt /share/.recycle/y1wtt
     password=$(cat /run/samba-auth/password)
     test -n "$password"
     printf '%s\n%s\n' "$password" "$password" | smbpasswd -c /etc/samba/smb.conf -s -a y1wtt

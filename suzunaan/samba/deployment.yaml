@@ -11,6 +11,8 @@ spec:
       app: samba
   template:
     metadata:
+      annotations:
+        suzunaan.internal/samba-config: "2"
       labels:
         app: samba
     spec:
