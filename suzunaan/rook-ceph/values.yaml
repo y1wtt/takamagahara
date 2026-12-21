@@ -32,6 +32,7 @@ cephClusterSpec:
       - name: fujiwara-no-mokou
         devices:
           - name: /dev/disk/by-id/wwn-0x50000398ebd01c22
+          - name: /dev/disk/by-id/wwn-0x500003986bd023a2
       - name: kaguya-houraisan
         devices:
           - name: /dev/disk/by-id/wwn-0x50000398eba825eb
