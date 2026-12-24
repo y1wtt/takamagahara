@@ -1,0 +1,51 @@
+global:
+  tlsDisable: false
+
+injector:
+  enabled: false
+
+server:
+  standalone:
+    enabled: false
+  dataStorage:
+    storageClass: ceph-hdd-ec21
+    size: 10Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  extraEnvironmentVars:
+    BAO_CACERT: /openbao/tls/ca.crt
+    VAULT_CACERT: /openbao/tls/ca.crt
+  volumes:
+    - name: listener-tls
+      secret:
+        secretName: openbao-listener-tls
+  volumeMounts:
+    - name: listener-tls
+      mountPath: /openbao/tls
+      readOnly: true
+  ha:
+    enabled: true
+    replicas: 1
+    apiAddr: https://openbao.openbao.svc:8200
+    disruptionBudget:
+      enabled: false
+    raft:
+      enabled: true
+      setNodeId: true
+      config: |
+        ui = false
+        disable_mlock = true
+
+        listener "tcp" {
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+          tls_cert_file = "/openbao/tls/tls.crt"
+          tls_key_file = "/openbao/tls/tls.key"
+        }
+
+        storage "raft" {
+          path = "/openbao/data"
+        }
+
+        service_registration "kubernetes" {}
