@@ -42,3 +42,17 @@ spec:
     name: suzunaan-ingress
   privateKey:
     rotationPolicy: Always
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ceph-dashboard-ingress-tls
+  namespace: rook-ceph
+spec:
+  secretName: ceph-dashboard-ingress-tls
+  dnsNames: [ceph.suzunaan.internal]
+  issuerRef:
+    kind: ClusterIssuer
+    name: suzunaan-ingress
+  privateKey:
+    rotationPolicy: Always

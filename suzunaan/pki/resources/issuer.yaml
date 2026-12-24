@@ -21,6 +21,11 @@ spec:
           ingress:
             name: hubble-ui
       - selector:
+          dnsNames: [ceph.suzunaan.internal]
+        http01:
+          ingress:
+            name: rook-ceph-dashboard
+      - selector:
           dnsZones: [suzunaan.internal]
         http01:
           ingress:

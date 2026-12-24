@@ -15,7 +15,9 @@ cephClusterSpec:
     count: 2
     allowMultiplePerNode: false
   dashboard:
-    enabled: false
+    enabled: true
+    # Cilium terminates TLS for the dashboard.
+    ssl: false
   security:
     cephx:
       allowedCiphers:
@@ -39,6 +41,16 @@ cephClusterSpec:
       - name: eirin-yagokoro
         devices:
           - name: /dev/disk/by-id/wwn-0x50000398eba825e8
+
+ingress:
+  dashboard:
+    ingressClassName: cilium
+    host:
+      name: ceph.suzunaan.internal
+    tls:
+      - hosts:
+          - ceph.suzunaan.internal
+        secretName: ceph-dashboard-ingress-tls
 
 cephBlockPools: []
 cephFileSystems: []

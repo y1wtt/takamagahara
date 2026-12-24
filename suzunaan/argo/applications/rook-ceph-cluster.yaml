@@ -19,9 +19,17 @@ spec:
     - repoURL: https://github.com/y1wtt/takamagahara.git
       targetRevision: main
       ref: values
+  ignoreDifferences:
+    - group: networking.k8s.io
+      kind: Ingress
+      namespace: rook-ceph
+      name: rook-ceph-dashboard
+      jqPathExpressions:
+        - '.spec.rules[]?.http.paths[]? | select(.path | startswith("/.well-known/acme-challenge/"))'
   syncPolicy:
     automated:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true
