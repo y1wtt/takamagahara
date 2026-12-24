@@ -283,10 +283,10 @@ spec:
           ports:
             - {name: http, containerPort: 3000}
           env:
-            - {name: KRATOS_PUBLIC_URL, value: "http://kratos:4433/"}
+            - {name: KRATOS_PUBLIC_URL, value: "http://kratos:4433"}
             - {name: KRATOS_BROWSER_URL, value: "https://login.suzunaan.internal/"}
-            - {name: KRATOS_ADMIN_URL, value: "http://kratos:4434/"}
-            - {name: HYDRA_ADMIN_URL, value: "http://hydra:4445/"}
+            - {name: KRATOS_ADMIN_URL, value: "http://kratos:4434"}
+            - {name: HYDRA_ADMIN_URL, value: "http://hydra:4445"}
             - {name: CSRF_COOKIE_NAME, value: "__Host-suzunaan-csrf"}
             - name: COOKIE_SECRET
               valueFrom:
