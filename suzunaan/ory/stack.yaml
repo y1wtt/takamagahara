@@ -18,6 +18,9 @@ data:
       login: https://login.suzunaan.internal/self-service/login/browser
       consent: https://login.suzunaan.internal/consent
       logout: https://login.suzunaan.internal/logout
+      post_logout_redirect: https://login.suzunaan.internal/login
+      identity_provider:
+        url: http://kratos:4434
     serve:
       tls:
         allow_termination_from:
@@ -347,7 +350,8 @@ spec:
         - {port: 4433}
     - from:
         - podSelector:
-            matchLabels: {app: login}
+            matchExpressions:
+              - {key: app, operator: In, values: [hydra, login]}
       ports:
         - {port: 4434}
 ---

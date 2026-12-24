@@ -67,6 +67,7 @@ spec:
             - --trusted-proxy-ip=10.244.0.0/16
             - --trusted-proxy-ip=10.20.20.0/24
             - --redirect-url=https://headlamp.suzunaan.internal/oauth2/callback
+            - --whitelist-domain=oidc.suzunaan.internal
             - --email-domain=*
             - --skip-provider-button=true
             - "--api-route=^/(clusters|config|auth|externalproxy|wsMultiplexer|parseKubeConfig)(/|$)"

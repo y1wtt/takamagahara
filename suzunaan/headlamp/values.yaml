@@ -52,11 +52,17 @@ initContainers:
         mountPath: /bundle
 
 volumes:
+  - name: ory-logout
+    configMap:
+      name: headlamp-ory-logout
   - name: sidebar-plugin
     emptyDir:
       sizeLimit: 2Mi
 
 volumeMounts:
+  - name: ory-logout
+    mountPath: /headlamp/plugins/ory-logout
+    readOnly: true
   - name: sidebar-plugin
     subPath: headlamp-sidebar
     mountPath: /headlamp/plugins/headlamp-sidebar
