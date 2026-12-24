@@ -22,7 +22,7 @@ spec:
             matchLabels: {app: tinydns}
       containers:
         - name: udp
-          image: &image ghcr.io/y1wtt/takamagahara/tinydns@sha256:61aad83a732ef8cabeb6933ed2a8132b0534e0872d69d8127a203b8fed1a7275
+          image: &image ghcr.io/y1wtt/takamagahara/tinydns@sha256:6f499efa0ab3f9e6287ed13a63a02d6b2cfd98b0005d72abe112b406203624ef
           ports:
             - {name: dns-udp, containerPort: 53, protocol: UDP}
           securityContext: &security
