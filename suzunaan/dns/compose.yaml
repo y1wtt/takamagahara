@@ -1,7 +1,7 @@
 name: suzunaan-dns
 
 x-server: &server
-  image: ghcr.io/y1wtt/takamagahara/tinydns@sha256:6f499efa0ab3f9e6287ed13a63a02d6b2cfd98b0005d72abe112b406203624ef
+  image: ghcr.io/y1wtt/takamagahara/tinydns@sha256:71bccd634e21f4bef34b4cbe70c38249512b8da5619ddfd99af78314f0c99e75
   restart: unless-stopped
   read_only: true
   security_opt: [no-new-privileges:true]
