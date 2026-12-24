@@ -3,6 +3,8 @@ kind: ConfigMap
 metadata:
   name: argocd-cm
 data:
+  admin.enabled: "false"
+  users.anonymous.enabled: "false"
   url: https://argocd.suzunaan.internal
   oidc.config: |
     name: Ory
