@@ -4,3 +4,5 @@ metadata:
   name: argocd-rbac-cm
 data:
   policy.default: role:readonly
+  policy.csv: |
+    g, 8663dbc5-022b-4b60-860d-bfbb71833437, role:admin
