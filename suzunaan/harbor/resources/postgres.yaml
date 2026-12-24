@@ -76,6 +76,7 @@ spec:
   ingress:
     - from:
         - podSelector:
-            matchLabels: {component: core}
+            matchExpressions:
+              - {key: component, operator: In, values: [core, jobservice]}
       ports:
         - {port: 5432}
