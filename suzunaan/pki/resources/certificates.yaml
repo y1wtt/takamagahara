@@ -48,6 +48,9 @@ kind: Certificate
 metadata:
   name: ceph-dashboard-ingress-tls
   namespace: rook-ceph
+  annotations:
+    # Cilium redirects the HTTP-01 request to HTTPS before initial issuance.
+    cert-manager.io/issue-temporary-certificate: "true"
 spec:
   secretName: ceph-dashboard-ingress-tls
   dnsNames: [ceph.suzunaan.internal]
