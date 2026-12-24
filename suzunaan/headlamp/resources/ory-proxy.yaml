@@ -69,9 +69,12 @@ spec:
             - --redirect-url=https://headlamp.suzunaan.internal/oauth2/callback
             - --email-domain=*
             - --skip-provider-button=true
+            - "--api-route=^/(clusters|config|auth|externalproxy|wsMultiplexer|parseKubeConfig)(/|$)"
             - --cookie-name=__Host-headlamp-ory
             - --cookie-secure=true
             - --cookie-samesite=lax
+            - --cookie-csrf-per-request=true
+            - --cookie-csrf-per-request-limit=8
             - --cookie-expire=8h
             - --cookie-refresh=15m
             - --request-logging=false
