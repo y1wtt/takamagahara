@@ -7,3 +7,5 @@ resources:
   - ingress.yaml
 patches:
   - path: resource-exclusions.yaml
+  - path: oidc.yaml
+  - path: oidc-rbac.yaml

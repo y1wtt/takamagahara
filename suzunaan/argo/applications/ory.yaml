@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ory
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ory
+  source:
+    repoURL: https://github.com/y1wtt/takamagahara.git
+    targetRevision: main
+    path: suzunaan/ory
+  ignoreDifferences:
+    - group: networking.k8s.io
+      kind: Ingress
+      name: ory
+      jqPathExpressions:
+        - '.spec.rules[]?.http.paths[]? | select(.path | startswith("/.well-known/acme-challenge/"))'
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true

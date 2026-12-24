@@ -1,0 +1,397 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ory
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ory-config
+  namespace: ory
+data:
+  init.sql: |
+    CREATE DATABASE kratos;
+  hydra.yaml: |
+    urls:
+      self:
+        issuer: https://oidc.suzunaan.internal/
+      login: https://login.suzunaan.internal/self-service/login/browser
+      consent: https://login.suzunaan.internal/consent
+      logout: https://login.suzunaan.internal/logout
+    serve:
+      tls:
+        allow_termination_from:
+          - 10.244.0.0/16
+          - 10.20.20.0/24
+          - 10.20.10.0/24
+          - 127.0.0.1/32
+  kratos.yaml: |
+    serve:
+      public:
+        base_url: https://login.suzunaan.internal/
+    oauth2_provider:
+      url: http://hydra:4445
+    selfservice:
+      default_browser_return_url: https://login.suzunaan.internal/
+      allowed_return_urls:
+        - https://oidc.suzunaan.internal/
+      methods:
+        password:
+          enabled: true
+      flows:
+        login:
+          ui_url: https://login.suzunaan.internal/login
+        error:
+          ui_url: https://login.suzunaan.internal/error
+        settings:
+          ui_url: https://login.suzunaan.internal/settings
+        recovery:
+          enabled: true
+          use: code
+          ui_url: https://login.suzunaan.internal/recovery
+        registration:
+          enabled: false
+        verification:
+          enabled: false
+    identity:
+      default_schema_id: default
+      schemas:
+        - id: default
+          url: file:///etc/ory/identity.json
+  identity.json: |
+    {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Suzunaan account",
+      "type": "object",
+      "properties": {
+        "traits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["email"],
+          "properties": {
+            "email": {
+              "type": "string",
+              "format": "email",
+              "ory.sh/kratos": {
+                "credentials": {"password": {"identifier": true}},
+                "recovery": {"via": "email"}
+              }
+            }
+          }
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: ory
+spec:
+  storageClassName: ceph-hdd-ec21
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ory
+spec:
+  selector: {app: postgres}
+  ports:
+    - {name: postgres, port: 5432}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: ory
+spec:
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:17.7-bookworm
+          ports:
+            - {name: postgres, containerPort: 5432}
+          env:
+            - {name: POSTGRES_USER, value: ory}
+            - {name: POSTGRES_DB, value: hydra}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: postgres-password}
+          readinessProbe:
+            exec:
+              command: [pg_isready, -U, ory, -d, hydra]
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: config, mountPath: /docker-entrypoint-initdb.d/init.sql, subPath: init.sql, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: postgres-data}
+        - name: config
+          configMap: {name: ory-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hydra
+  namespace: ory
+spec:
+  selector: {app: hydra}
+  ports:
+    - {name: public, port: 4444}
+    - {name: admin, port: 4445}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hydra
+  namespace: ory
+spec:
+  selector:
+    matchLabels: {app: hydra}
+  template:
+    metadata:
+      labels: {app: hydra}
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: migrate
+          image: oryd/hydra:v26.2.0
+          args: [migrate, sql, up, --yes]
+          env:
+            - name: DSN
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: hydra-dsn}
+          volumeMounts:
+            - {name: config, mountPath: /etc/ory, readOnly: true}
+      containers:
+        - name: hydra
+          image: oryd/hydra:v26.2.0
+          args: [serve, all, --config, /etc/ory/hydra.yaml]
+          env:
+            - name: DSN
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: hydra-dsn}
+            - name: SECRETS_SYSTEM
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: hydra-secret}
+          ports:
+            - {name: public, containerPort: 4444}
+            - {name: admin, containerPort: 4445}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: admin}
+          volumeMounts:
+            - {name: config, mountPath: /etc/ory, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: ory-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kratos
+  namespace: ory
+spec:
+  selector: {app: kratos}
+  ports:
+    - {name: public, port: 4433}
+    - {name: admin, port: 4434}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kratos
+  namespace: ory
+spec:
+  selector:
+    matchLabels: {app: kratos}
+  template:
+    metadata:
+      labels: {app: kratos}
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: migrate
+          image: oryd/kratos:v26.2.0
+          args: [migrate, sql, --config, /etc/ory/kratos.yaml, --yes, -e]
+          env:
+            - name: DSN
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: kratos-dsn}
+          volumeMounts:
+            - {name: config, mountPath: /etc/ory, readOnly: true}
+      containers:
+        - name: kratos
+          image: oryd/kratos:v26.2.0
+          args: [serve, --config, /etc/ory/kratos.yaml]
+          env:
+            - name: DSN
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: kratos-dsn}
+            - name: SECRETS_DEFAULT
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: kratos-secret}
+          ports:
+            - {name: public, containerPort: 4433}
+            - {name: admin, containerPort: 4434}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: admin}
+          volumeMounts:
+            - {name: config, mountPath: /etc/ory, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: ory-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: login
+  namespace: ory
+spec:
+  selector: {app: login}
+  ports:
+    - {name: http, port: 4455, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: login
+  namespace: ory
+spec:
+  selector:
+    matchLabels: {app: login}
+  template:
+    metadata:
+      labels: {app: login}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: login
+          image: oryd/kratos-selfservice-ui-node:v26.2.0@sha256:46a7bac1ad0c67c692b37d0380613fd4618fd751afac2c5314aa8d3ae77ef1f0
+          ports:
+            - {name: http, containerPort: 3000}
+          env:
+            - {name: KRATOS_PUBLIC_URL, value: "http://kratos:4433/"}
+            - {name: KRATOS_BROWSER_URL, value: "https://login.suzunaan.internal/"}
+            - {name: KRATOS_ADMIN_URL, value: "http://kratos:4434/"}
+            - {name: HYDRA_ADMIN_URL, value: "http://hydra:4445/"}
+            - {name: CSRF_COOKIE_NAME, value: "__Host-suzunaan-csrf"}
+            - name: COOKIE_SECRET
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: ui-cookie-secret}
+            - name: CSRF_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef: {name: ory-secrets, key: ui-csrf-secret}
+          readinessProbe:
+            tcpSocket: {port: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+  namespace: ory
+spec:
+  podSelector:
+    matchLabels: {app: postgres}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app, operator: In, values: [hydra, kratos]}
+      ports:
+        - {port: 5432}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hydra
+  namespace: ory
+spec:
+  podSelector:
+    matchLabels: {app: hydra}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {port: 4444}
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app, operator: In, values: [kratos, login]}
+      ports:
+        - {port: 4445}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kratos
+  namespace: ory
+spec:
+  podSelector:
+    matchLabels: {app: kratos}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - {port: 4433}
+    - from:
+        - podSelector:
+            matchLabels: {app: login}
+      ports:
+        - {port: 4434}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ory
+  namespace: ory
+  annotations:
+    cert-manager.io/cluster-issuer: suzunaan-ingress
+    acme.cert-manager.io/http01-edit-in-place: "true"
+spec:
+  ingressClassName: cilium
+  tls:
+    - hosts: [oidc.suzunaan.internal, login.suzunaan.internal]
+      secretName: ory-ingress-tls
+  rules:
+    - host: oidc.suzunaan.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hydra
+                port: {name: public}
+    - host: login.suzunaan.internal
+      http:
+        paths:
+          - path: /self-service
+            pathType: Prefix
+            backend:
+              service:
+                name: kratos
+                port: {name: public}
+          - path: /sessions
+            pathType: Prefix
+            backend:
+              service:
+                name: kratos
+                port: {name: public}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: login
+                port: {name: http}

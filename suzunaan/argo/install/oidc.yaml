@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+data:
+  url: https://argocd.suzunaan.internal
+  oidc.config: |
+    name: Ory
+    issuer: https://oidc.suzunaan.internal/
+    clientID: argocd
+    clientSecret: $argocd-ory-oidc:client-secret
+    requestedScopes: ["openid", "profile", "email"]
+    rootCA: |
+      -----BEGIN CERTIFICATE-----
+      MIIBujCCAUCgAwIBAgIUXK7pdV+u6U+UriJPVRZ1+RFSF6MwCgYIKoZIzj0EAwMw
+      GzEZMBcGA1UEAwwQU3V6dW5hYW4gUm9vdCBDQTAeFw0yNjEyMTEwMjI3NDhaFw0z
+      NjEyMDgwMjMyNDhaMBsxGTAXBgNVBAMMEFN1enVuYWFuIFJvb3QgQ0EwdjAQBgcq
+      hkjOPQIBBgUrgQQAIgNiAARWDRhuOYr3dQ9bI/0y0xmZfewaDVads6X1bXf29O50
+      E8NRxYV5A45+6i3N9w3/XOJKY6KEhJc8GqExzc4tQExJ4omh7kAwxIPgjY8e1Ct9
+      6qSvJNmlKeXwqKTGhFoi3q+jRTBDMBIGA1UdEwEB/wQIMAYBAf8CAQEwDgYDVR0P
+      AQH/BAQDAgEGMB0GA1UdDgQWBBSBG6oWe+bTuQNL4zX+dOK4ifa1XjAKBggqhkjO
+      PQQDAwNoADBlAjARcz//xEQEY+CvgCijGMby8xY0hAisOPiDqIjDFVSZWeT11OST
+      U2diiWgK+7yOkeMCMQDdzSEgjQwsMLKHjtZfGglG3q50B4ylOt5YLKNeM7IkxtNe
+      bEOtTCcxZxKhwRrlgIU=
+      -----END CERTIFICATE-----
