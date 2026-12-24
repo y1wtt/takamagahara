@@ -18,8 +18,8 @@ data:
         oidcConfig:
           issuerURL: https://oidc.suzunaan.internal/
           insecureSkipNonce: false
-          # Email is displayed in Headlamp. Kubernetes RBAC uses the signed sub.
-          insecureAllowUnverifiedEmail: true
+          # Use the signed subject for the proxy's required identity field.
+          emailClaim: sub
     upstreamConfig:
       upstreams:
         - id: headlamp
@@ -31,8 +31,7 @@ data:
         values:
           - claimSource: {claim: user}
       - name: X-Forwarded-Email
-        values:
-          - claimSource: {claim: email}
+        values: []
       - name: X-Forwarded-Group
         values:
           - claimSource: {claim: groups}
