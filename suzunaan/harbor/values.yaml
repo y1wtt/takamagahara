@@ -1,0 +1,62 @@
+expose:
+  type: ingress
+  tls:
+    certSource: secret
+    secret:
+      secretName: harbor-ingress-tls
+  ingress:
+    className: cilium
+    hosts:
+      core: registry.suzunaan.internal
+    annotations:
+      cert-manager.io/cluster-issuer: suzunaan-ingress
+      acme.cert-manager.io/http01-edit-in-place: "true"
+
+externalURL: https://registry.suzunaan.internal
+caBundleSecretName: suzunaan-ca
+existingSecretAdminPassword: harbor-secrets
+existingSecretSecretKey: harbor-secrets
+
+persistence:
+  persistentVolumeClaim:
+    registry:
+      storageClass: ceph-hdd-ec21
+      size: 100Gi
+    jobservice:
+      jobLog:
+        storageClass: ceph-hdd-ec21
+        size: 2Gi
+    redis:
+      storageClass: ceph-hdd-ec21
+      size: 2Gi
+    trivy:
+      storageClass: ceph-hdd-ec21
+      size: 10Gi
+
+updateStrategy:
+  type: Recreate
+
+database:
+  type: external
+  external:
+    host: harbor-postgres
+    username: harbor
+    coreDatabase: registry
+    existingSecret: harbor-secrets
+
+core:
+  existingSecret: harbor-secrets
+  existingXsrfSecret: harbor-secrets
+  secretName: harbor-token-tls
+  extraEnvVars:
+    - name: CONFIG_OVERWRITE_JSON
+      valueFrom:
+        secretKeyRef: {name: harbor-secrets, key: oidc-config}
+
+jobservice:
+  existingSecret: harbor-secrets
+
+registry:
+  existingSecret: harbor-secrets
+  credentials:
+    existingSecret: harbor-secrets
