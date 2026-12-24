@@ -1,0 +1,118 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headlamp-ory-proxy
+data:
+  alpha.yaml: |
+    server:
+      bindAddress: 0.0.0.0:4180
+    providers:
+      - id: ory
+        name: Ory
+        provider: oidc
+        clientID: headlamp
+        clientSecretFile: /etc/oidc/client-secret
+        caFiles: [/etc/suzunaan-ca/ca.crt]
+        scope: openid profile email offline_access
+        code_challenge_method: S256
+        oidcConfig:
+          issuerURL: https://oidc.suzunaan.internal/
+          insecureSkipNonce: false
+          # Email is displayed in Headlamp. Kubernetes RBAC uses the signed sub.
+          insecureAllowUnverifiedEmail: true
+    upstreamConfig:
+      upstreams:
+        - id: headlamp
+          path: /
+          uri: http://headlamp.headlamp.svc.cluster.local:80
+          proxyWebSockets: true
+    injectRequestHeaders:
+      - name: X-Forwarded-User
+        values:
+          - claimSource: {claim: user}
+      - name: X-Forwarded-Email
+        values:
+          - claimSource: {claim: email}
+      - name: X-Forwarded-Group
+        values:
+          - claimSource: {claim: groups}
+      - name: X-Forwarded-Id-Token
+        values:
+          - claimSource: {claim: id_token}
+      - name: Authorization
+        values:
+          - claimSource: {claim: id_token, prefix: "Bearer "}
+      - name: Cookie
+        values: []
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: headlamp-ory-proxy
+spec:
+  selector:
+    matchLabels: {app: headlamp-ory-proxy}
+  template:
+    metadata:
+      labels: {app: headlamp-ory-proxy}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --alpha-config=/etc/oauth2-proxy/alpha.yaml
+            - --reverse-proxy=true
+            - --trusted-proxy-ip=10.244.0.0/16
+            - --trusted-proxy-ip=10.20.20.0/24
+            - --redirect-url=https://headlamp.suzunaan.internal/oauth2/callback
+            - --email-domain=*
+            - --skip-provider-button=true
+            - --cookie-name=__Host-headlamp-ory
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --cookie-expire=8h
+            - --cookie-refresh=15m
+            - --request-logging=false
+          env:
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef: {name: headlamp-ory-proxy, key: cookie-secret}
+          ports:
+            - {name: http, containerPort: 4180}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          livenessProbe:
+            httpGet: {path: /ping, port: http}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: config, mountPath: /etc/oauth2-proxy, readOnly: true}
+            - {name: oidc, mountPath: /etc/oidc, readOnly: true}
+            - {name: ca, mountPath: /etc/suzunaan-ca, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: headlamp-ory-proxy}
+        - name: oidc
+          secret:
+            secretName: headlamp-ory-oidc
+            items:
+              - {key: OIDC_CLIENT_SECRET, path: client-secret}
+        - name: ca
+          configMap: {name: suzunaan-oidc-ca}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: headlamp-ory-proxy
+spec:
+  selector: {app: headlamp-ory-proxy}
+  ports:
+    - {name: http, port: 80, targetPort: http}

@@ -12,6 +12,11 @@ ingress:
       paths:
         - path: /
           type: Prefix
+          backend:
+            service:
+              name: headlamp-ory-proxy
+              port:
+                number: 80
   tls:
     - hosts:
         - headlamp.suzunaan.internal
@@ -19,21 +24,9 @@ ingress:
 
 config:
   inClusterContextName: suzunaan
-  oidc:
-    callbackURL: https://headlamp.suzunaan.internal/oidc-callback
-    usePKCE: true
-    externalSecret:
-      enabled: true
-      name: headlamp-ory-oidc
-      hasScopes: true
-
-env:
-  - name: SSL_CERT_FILE
-    value: /etc/suzunaan-ca/ca.crt
-  - name: OIDC_CALLBACK_URL
-    value: https://headlamp.suzunaan.internal/oidc-callback
-  - name: OIDC_USE_PKCE
-    value: "true"
+  extraArgs:
+    - -proxy-auth=true
+    - -proxy-auth-token-header=X-Forwarded-Id-Token
 
 initContainers:
   - name: install-headlamp-sidebar
@@ -59,17 +52,11 @@ initContainers:
         mountPath: /bundle
 
 volumes:
-  - name: suzunaan-ca
-    configMap:
-      name: suzunaan-oidc-ca
   - name: sidebar-plugin
     emptyDir:
       sizeLimit: 2Mi
 
 volumeMounts:
-  - name: suzunaan-ca
-    mountPath: /etc/suzunaan-ca
-    readOnly: true
   - name: sidebar-plugin
     subPath: headlamp-sidebar
     mountPath: /headlamp/plugins/headlamp-sidebar
