@@ -57,7 +57,7 @@ data:
     resource-pack-id=
     resource-pack-prompt=
     resource-pack-sha1=
-    server-ip=
+    server-ip=127.0.0.1
     server-port=25565
     simulation-distance=10
     spawn-monsters=true
@@ -69,3 +69,6 @@ data:
     view-distance=10
     white-list=false
   eula.txt: "eula=true"
+  paper-global.yml: |
+    proxies:
+      proxy-protocol: true

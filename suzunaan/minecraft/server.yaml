@@ -1,0 +1,108 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: minecraft
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: minecraft
+  template:
+    metadata:
+      labels:
+        app: minecraft
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 120
+      imagePullSecrets:
+        - name: harbor-takamagahara-pull
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: initialize-world
+          image: docker.io/library/busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+          command: [sh, -ec]
+          args:
+            - |
+              mkdir -p /data/config
+              for file in server.properties eula.txt; do
+                cp /config/"$file" /data/"$file".tmp
+                chown 0:1000 /data/"$file".tmp
+                mv /data/"$file".tmp /data/"$file"
+              done
+              if [ ! -f /data/config/paper-global.yml ]; then
+                cp /config/paper-global.yml /data/config/paper-global.yml
+              fi
+              chown 0:1000 /data /data/config /data/config/paper-global.yml
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /config, readOnly: true}
+      containers:
+        - name: paper
+          image: registry.suzunaan.internal/takamagahara/minecraft:1.21.11-69@sha256:7efb35cba6aaa4f9d67402e3c1c09925b92d16dd063034b0991d5c358215709a
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Xms4G -Xmx8G -XX:+UseG1GC"
+          resources:
+            requests: {cpu: "2", memory: 10Gi}
+            limits: {memory: 12Gi}
+          securityContext:
+            # The published image carries /app/paper.jar as root-owned mode 0600.
+            runAsUser: 0
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: data, mountPath: /app/data}
+            - {name: tmp, mountPath: /tmp}
+        - name: proxy
+          image: docker.io/library/haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+          args: [haproxy, -W, -db, -f, /config/haproxy.cfg]
+          ports:
+            - {name: minecraft, containerPort: 25566}
+            - {name: health, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /ready, port: health}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: proxy, mountPath: /config, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: minecraft-world
+        - name: config
+          configMap:
+            name: minecraft-server-config
+        - name: proxy
+          configMap:
+            name: minecraft-proxy
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
