@@ -1,0 +1,165 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ceph-dashboard-oidc
+data:
+  proxy.yaml: |
+    server:
+      bindAddress: 0.0.0.0:4180
+    providers:
+      - id: ory
+        name: Ory
+        provider: oidc
+        clientID: ceph-dashboard
+        clientSecretFile: /etc/ceph-oidc/client-secret
+        caFiles: [/etc/suzunaan-ca/ca.crt]
+        scope: openid profile email
+        code_challenge_method: S256
+        oidcConfig:
+          issuerURL: https://oidc.suzunaan.internal/
+          insecureSkipNonce: false
+          emailClaim: sub
+    upstreamConfig:
+      upstreams:
+        - id: ceph
+          path: /
+          uri: http://127.0.0.1:8080
+    injectRequestHeaders:
+      - name: X-Access-Token
+        values:
+          - claimSource: {claim: id_token}
+      - name: Cookie
+        values: []
+      - name: Authorization
+        values: []
+  nginx.conf: |
+    pid /tmp/nginx.pid;
+    error_log stderr warn;
+    events {}
+    http {
+      access_log off;
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+
+      upstream ceph {
+        server rook-ceph-mgr-dashboard.rook-ceph.svc.cluster.local:7000;
+      }
+
+      server {
+        listen 127.0.0.1:8080;
+        proxy_set_header Host ceph.suzunaan.internal;
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_set_header X-Access-Token $http_x_access_token;
+        proxy_hide_header Set-Cookie;
+
+        if ($http_x_access_token !~ "^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$") {
+          return 401;
+        }
+
+        # The frontend checks its session using the same ID token as every API request.
+        location ~ ^/api/auth/check/?$ {
+          if ($request_method != POST) { return 405; }
+          set $args "";
+          rewrite ^ /api/auth/check break;
+          proxy_set_body '{"token":"$http_x_access_token"}';
+          proxy_pass http://ceph;
+        }
+
+        location ~ ^/api/auth/logout/?$ {
+          if ($request_method != POST) { return 405; }
+          default_type application/json;
+          return 200 '{"protocol":"oauth2","redirect_url":"/oauth2/sign_out?rd=https%3A%2F%2Flogin.suzunaan.internal%2Flogout"}';
+        }
+
+        location ~ ^/(api/auth/?$|auth/oauth2(/|$)) {
+          return 404;
+        }
+
+        location = /oidc-check { return 204; }
+
+        location / {
+          # Forward the normalized URI, so the same path rules apply at both layers.
+          proxy_pass http://ceph/;
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ceph-dashboard-oidc
+spec:
+  selector:
+    matchLabels: {app: ceph-dashboard-oidc}
+  template:
+    metadata:
+      labels: {app: ceph-dashboard-oidc}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+          args:
+            - --alpha-config=/etc/ceph-config/proxy.yaml
+            - --reverse-proxy=true
+            - --redirect-url=https://ceph.suzunaan.internal/oauth2/callback
+            - --email-domain=*
+            - --skip-provider-button=true
+            - --cookie-name=__Host-ceph-ory
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --cookie-expire=30m
+            - --request-logging=false
+            - --whitelist-domain=login.suzunaan.internal
+          env:
+            - name: OAUTH2_PROXY_COOKIE_SECRET
+              valueFrom:
+                secretKeyRef: {name: ceph-dashboard-oidc, key: cookie-secret}
+          ports:
+            - {name: http, containerPort: 4180}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/ceph-config, readOnly: true}
+            - {name: client, mountPath: /etc/ceph-oidc, readOnly: true}
+            - {name: ca, mountPath: /etc/suzunaan-ca, readOnly: true}
+        - name: nginx
+          image: nginx:1.28-alpine
+          command: [nginx, -c, /etc/ceph-config/nginx.conf, -g, "daemon off;"]
+          securityContext: *containerSecurity
+          volumeMounts:
+            - {name: config, mountPath: /etc/ceph-config, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: ceph-dashboard-oidc}
+        - name: client
+          secret:
+            secretName: ceph-dashboard-oidc
+            items:
+              - {key: client-secret, path: client-secret}
+        - name: ca
+          configMap: {name: suzunaan-oidc-ca}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ceph-dashboard-oidc
+spec:
+  selector: {app: ceph-dashboard-oidc}
+  ports:
+    - {name: http, port: 4180, targetPort: http}

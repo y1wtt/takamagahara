@@ -1,0 +1,12 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: ceph-dashboard-oidc-from-ingress
+spec:
+  endpointSelector:
+    matchLabels: {app: ceph-dashboard-oidc}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {port: "4180", protocol: TCP}

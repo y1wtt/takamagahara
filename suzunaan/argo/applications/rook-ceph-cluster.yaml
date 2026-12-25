@@ -19,6 +19,7 @@ spec:
     - repoURL: https://github.com/y1wtt/takamagahara.git
       targetRevision: main
       ref: values
+      path: suzunaan/rook-ceph/resources
   ignoreDifferences:
     - group: networking.k8s.io
       kind: Ingress

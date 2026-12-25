@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ceph-consent
+  namespace: ory
+data:
+  consent.js: |
+    const http = require("node:http");
+
+    const adminUrl = new URL("http://hydra:4445");
+    const consentPath = "/admin/oauth2/auth/requests/consent";
+    const adminSubject = process.env.CEPH_ADMIN_SUBJECT;
+    if (!adminSubject) throw new Error("A Ceph administrator subject is required");
+
+    async function grantCephRole(path, body) {
+      const challenge = path.searchParams.get("consent_challenge");
+      if (!challenge) return { status: 400 };
+
+      const lookup = new URL(consentPath, adminUrl);
+      lookup.searchParams.set("consent_challenge", challenge);
+      const response = await fetch(lookup, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) return { status: 502 };
+
+      const consent = await response.json();
+      if (consent.client?.client_id !== "ceph-dashboard") return { body };
+      if (consent.subject !== adminSubject) {
+        const reject = new URL(consentPath + "/reject", adminUrl);
+        reject.searchParams.set("consent_challenge", challenge);
+        return {
+          path: reject,
+          body: JSON.stringify({ error: "access_denied", error_description: "Ceph access is restricted" }),
+        };
+      }
+
+      const grant = JSON.parse(body);
+      if (!grant.grant_scope?.includes("openid")) return { status: 403 };
+      grant.session ??= {};
+      const claims = (grant.session.id_token ??= {});
+      claims.roles = ["administrator"];
+      claims.name ??= claims.preferred_username || adminSubject;
+      claims.email ??= "";
+      return { body: JSON.stringify(grant) };
+    }
+
+    async function forward(request, response) {
+      let path = new URL(request.url, adminUrl);
+      if (path.origin !== adminUrl.origin) return response.writeHead(400).end();
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of request) {
+        size += chunk.length;
+        if (size > 1048576) return response.writeHead(413).end();
+        chunks.push(chunk);
+      }
+      let body = Buffer.concat(chunks);
+      if (request.method === "PUT" && path.pathname === consentPath + "/accept") {
+        const grant = await grantCephRole(path, body);
+        if (grant.status) return response.writeHead(grant.status).end();
+        path = grant.path ?? path;
+        body = grant.body;
+      }
+
+      const upstream = http.request(path, {
+        method: request.method,
+        headers: {
+          accept: request.headers.accept || "application/json",
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(body),
+        },
+        timeout: 5000,
+      }, (result) => {
+        response.writeHead(result.statusCode, result.headers);
+        result.pipe(response);
+      });
+      upstream.on("timeout", () => upstream.destroy(new Error("Hydra request timed out")));
+      upstream.on("error", () => {
+        if (!response.headersSent) response.writeHead(502);
+        response.end();
+      });
+      upstream.end(body);
+    }
+
+    http.createServer((request, response) => {
+      if (request.method === "GET" && request.url === "/health/ready") {
+        response.writeHead(204).end();
+        return;
+      }
+      forward(request, response).catch(() => {
+        if (!response.headersSent) response.writeHead(502);
+        response.end();
+      });
+    }).listen(9081, "127.0.0.1");
