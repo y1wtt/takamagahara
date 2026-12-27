@@ -10,3 +10,30 @@ spec:
       toPorts:
         - ports:
             - {port: "4180", protocol: TCP}
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: ceph-dashboard-only-from-oidc
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:io.kubernetes.pod.namespace: rook-ceph
+      k8s:app: rook-ceph-mgr
+  enableDefaultDeny:
+    ingress: false
+  ingressDeny:
+    - fromEndpoints:
+        - matchExpressions:
+            - {key: "k8s:io.kubernetes.pod.namespace", operator: NotIn, values: [rook-ceph]}
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: rook-ceph
+          matchExpressions:
+            - {key: "k8s:app", operator: NotIn, values: [ceph-dashboard-oidc]}
+      toPorts:
+        - ports:
+            - {port: "7000", protocol: TCP}
+    - fromEntities: [world, host, remote-node, ingress, init, unmanaged, health, kube-apiserver]
+      toPorts:
+        - ports:
+            - {port: "7000", protocol: TCP}

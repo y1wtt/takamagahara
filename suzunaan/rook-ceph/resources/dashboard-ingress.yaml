@@ -12,18 +12,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: rook-ceph-mgr-dashboard
-                port: {name: http-dashboard}
-          - path: /oauth2
-            pathType: Prefix
-            backend:
-              service:
-                name: ceph-dashboard-oidc
-                port: {name: http}
-          - path: /oidc-check
-            pathType: Exact
-            backend:
-              service:
                 name: ceph-dashboard-oidc
                 port: {name: http}
   tls:
