@@ -28,8 +28,6 @@ data:
       - name: X-Access-Token
         values:
           - claimSource: {claim: id_token}
-      - name: Cookie
-        values: []
       - name: Authorization
         values: []
   nginx.conf: |
@@ -44,6 +42,12 @@ data:
       uwsgi_temp_path /tmp/uwsgi;
       scgi_temp_path /tmp/scgi;
 
+      # Ceph reads the locale from this cookie. Keep authentication cookies at the proxy.
+      map $http_cookie $ceph_locale_cookie {
+        default "";
+        "~(?:^|;[ \t]*)cd-lang=(?<ceph_locale>[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)(?:;|$)" "cd-lang=$ceph_locale";
+      }
+
       upstream ceph {
         server rook-ceph-mgr-dashboard.rook-ceph.svc.cluster.local:7000;
       }
@@ -51,7 +55,7 @@ data:
       server {
         listen 127.0.0.1:8080;
         proxy_set_header Host ceph.suzunaan.internal;
-        proxy_set_header Cookie "";
+        proxy_set_header Cookie $ceph_locale_cookie;
         proxy_set_header Authorization "";
         proxy_set_header X-Access-Token $http_x_access_token;
         proxy_hide_header Set-Cookie;
@@ -98,6 +102,8 @@ spec:
   template:
     metadata:
       labels: {app: ceph-dashboard-oidc}
+      annotations:
+        checksum/config: "309dfd66109fd009f7ce68a93ca927d8f0732339cba61e998a90aa1542a5270c"
     spec:
       automountServiceAccountToken: false
       securityContext:
