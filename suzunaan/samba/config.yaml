@@ -19,7 +19,7 @@ data:
     printcap name = /dev/null
 
     [ceph]
-    path = /share
+    path = /zfs/share
     guest ok = no
     read only = no
     valid users = y1wtt
@@ -37,15 +37,15 @@ data:
     if ! getent passwd y1wtt >/dev/null; then
       useradd --uid 11001 --user-group --no-create-home --shell /sbin/nologin y1wtt
     fi
-    chown y1wtt:y1wtt /share
-    chmod 0770 /share
+    chown y1wtt:y1wtt /zfs/share
+    chmod 0770 /zfs/share
     # The shared parent is searchable but only root can list or create bins.
-    if [ -L /share/.recycle ] || [ -L /share/.recycle/y1wtt ]; then
+    if [ -L /zfs/share/.recycle ] || [ -L /zfs/share/.recycle/y1wtt ]; then
       echo "Unexpected symlink in Samba recycle path" >&2
       exit 1
     fi
-    install -d -m 0711 -o root -g root /share/.recycle
-    install -d -m 0700 -o y1wtt -g y1wtt /share/.recycle/y1wtt
+    install -d -m 0711 -o root -g root /zfs/share/.recycle
+    install -d -m 0700 -o y1wtt -g y1wtt /zfs/share/.recycle/y1wtt
     password=$(cat /run/samba-auth/password)
     test -n "$password"
     printf '%s\n%s\n' "$password" "$password" | smbpasswd -c /etc/samba/smb.conf -s -a y1wtt

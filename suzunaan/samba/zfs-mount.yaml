@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: samba-zfs-mount
+data:
+  mount.sh: |
+    set -eu
+    pool=samba-prod-rbd
+    expected_image=csi-vol-fcfeb1af-aa5d-43cd-bcf6-253780f05a64
+    expected_pool=ceph-hdd-ec21-metadata
+    root=/node
+    share=/node/mnt/share
+    test -b /dev/isolated-rbd
+    set -- $(stat -c '%t %T' /dev/isolated-rbd)
+    device_num="$((0x$1)):$((0x$2))"
+    dev_name=$(basename "$(readlink -f "/sys/dev/block/$device_num")")
+    case "$dev_name" in rbd[0-9]*) ;; *) echo "unexpected block device type" >&2; exit 1 ;; esac
+    rbd_id=$(printf '%s' "$dev_name" | cut -c4-)
+    rbd_sys="/sys/bus/rbd/devices/$rbd_id"
+    test "$(cat "$rbd_sys/name")" = "$expected_image"
+    test "$(cat "$rbd_sys/pool")" = "$expected_pool"
+    test "$(stat -c '%t:%T' "$root/dev/$dev_name")" = "$(stat -c '%t:%T' /dev/isolated-rbd)"
+    test "$(blockdev --getsize64 /dev/isolated-rbd)" -eq 8796093022208
+    printf 'Verified separate migration image %s in %s on %s\n' "$expected_image" "$expected_pool" "$dev_name"
+    attempt=0
+    until test -c /node/dev/zfs && chroot "$root" zfs version; do
+      attempt=$((attempt + 1))
+      if [ "$attempt" -ge 90 ]; then echo "OpenZFS is unavailable on the worker" >&2; exit 1; fi
+      sleep 5
+    done
+    mkdir -p "$share"
+    if mountpoint -q "$share"; then echo 'Migration mount point is already occupied' >&2; exit 1; fi
+
+    imported=no
+    mounted=no
+    cleanup() {
+      if [ "$mounted" = yes ]; then
+        umount "$share" || return 1
+      fi
+      if [ "$imported" = yes ]; then
+        chroot "$root" zpool export "$pool"
+      fi
+    }
+    trap cleanup EXIT
+    trap 'exit 0' TERM INT
+    test "$(blkid -s TYPE -o value /dev/isolated-rbd)" = zfs_member
+    chroot "$root" zpool import -N -o cachefile=none -d "/dev/$dev_name" "$pool"
+    imported=yes
+    test "$(chroot "$root" zfs get -H -o value longname "$pool/share")" = on
+    test "$(chroot "$root" zfs get -H -o value compression "$pool/share")" = lz4
+    chroot "$root" mount -t zfs "$pool/share" /mnt/share
+    mounted=yes
+    test "$(stat -f -c %T "$share")" = zfs
+
+    while :; do sleep 2; done
+  serve.sh: |
+    set -eu
+    mountpoint -q /zfs/share
+    test "$(stat -f -c %T /zfs/share)" = zfs
+    exec /bin/sh /opt/samba/start.sh

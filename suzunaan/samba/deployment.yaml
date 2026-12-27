@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: samba
 spec:
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -12,7 +12,7 @@ spec:
   template:
     metadata:
       annotations:
-        suzunaan.internal/samba-config: "2"
+        suzunaan.internal/samba-config: "3"
       labels:
         app: samba
     spec:
@@ -20,24 +20,59 @@ spec:
       securityContext:
         seccompProfile:
           type: RuntimeDefault
+      terminationGracePeriodSeconds: 180
+      initContainers:
+        - name: zfs
+          image: quay.io/samba.org/samba-server@sha256:b1507040f203afcfe2caed20a9e51df675d31afd8ce1a6584b2d629bf9165264
+          command: ["/bin/sh", "/opt/zfs/mount.sh"]
+          restartPolicy: Always
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+          startupProbe:
+            exec:
+              command: ["mountpoint", "-q", "/node/mnt/share"]
+            failureThreshold: 160
+            periodSeconds: 3
+          volumeDevices:
+            - name: data-zfs
+              devicePath: /dev/isolated-rbd
+          volumeMounts:
+            - name: zfs-host-tools
+              mountPath: /node
+              mountPropagation: HostToContainer
+              readOnly: true
+            - name: zfs-share
+              mountPath: /node/mnt
+              mountPropagation: Bidirectional
+            - name: zfs-mount-scripts
+              mountPath: /opt/zfs
+              readOnly: true
       containers:
         - name: samba
           image: quay.io/samba.org/samba-server@sha256:978fe555c251a7fa4369ba69cca48ebfd7b64a44af443da1177c18f1d85aafad
-          command: ["/bin/sh", "/opt/samba/start.sh"]
+          command: ["/bin/sh", "/opt/zfs/serve.sh"]
           ports:
             - name: smb
               containerPort: 445
           readinessProbe:
             exec:
-              command: ["smbcontrol", "-t", "2", "smbd", "ping"]
+              command: ["/bin/sh", "-ec", "mountpoint -q /zfs/share && test \"$(stat -f -c %T /zfs/share)\" = zfs && exec smbcontrol -t 2 smbd ping"]
             timeoutSeconds: 3
           resources:
             requests:
               cpu: 100m
               memory: 128Mi
           volumeMounts:
-            - name: data
-              mountPath: /share
+            - name: zfs-share
+              mountPath: /zfs
+              mountPropagation: HostToContainer
+            - name: zfs-mount-scripts
+              mountPath: /opt/zfs
+              readOnly: true
             - name: config
               mountPath: /etc/samba/smb.conf
               subPath: smb.conf
@@ -49,9 +84,20 @@ spec:
               mountPath: /run/samba-auth
               readOnly: true
       volumes:
-        - name: data
+        - name: data-zfs
           persistentVolumeClaim:
-            claimName: samba-data
+            claimName: samba-data-zfs
+        - name: zfs-host-tools
+          hostPath:
+            path: /
+            type: Directory
+        - name: zfs-share
+          hostPath:
+            path: /var/lib/samba-zfs-production
+            type: DirectoryOrCreate
+        - name: zfs-mount-scripts
+          configMap:
+            name: samba-zfs-mount
         - name: config
           configMap:
             name: samba
