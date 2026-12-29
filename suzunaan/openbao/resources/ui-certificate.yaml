@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openbao-ui-tls
+spec:
+  secretName: openbao-ui-tls
+  dnsNames: [openbao.suzunaan.internal]
+  issuerRef:
+    kind: ClusterIssuer
+    name: suzunaan-ingress
+  privateKey:
+    rotationPolicy: Always
