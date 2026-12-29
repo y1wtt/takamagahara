@@ -69,6 +69,18 @@ data:
     view-distance=10
     white-list=false
   eula.txt: "eula=true"
+  geyser.yml: |
+    config-version: 12
+    bedrock:
+      address: 0.0.0.0
+      port: 19132
+    java:
+      auth-type: floodgate
+    advanced:
+      java:
+        # Paper expects a PROXY header on its loopback TCP listener.
+        use-direct-connection: false
+        use-haproxy-protocol: true
   paper-global.yml: |
     proxies:
       proxy-protocol: true

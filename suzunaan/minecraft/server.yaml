@@ -51,9 +51,48 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: config, mountPath: /config, readOnly: true}
+        - name: initialize-bedrock
+          image: docker.io/curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
+          command: [sh, -ec]
+          args:
+            - |
+              umask 077
+              mkdir -p /data/.bedrock /data/plugins/Geyser-Spigot
+              cd /data/.bedrock
+              fetch_plugin() {
+                file="$1.jar"
+                if [ -f "$file" ] && echo "$2  $file" | sha256sum -c -; then
+                  return
+                fi
+                curl -q -fsSL --proto '=https' --retry 3 --max-time 120 -o "$file.tmp" "$3"
+                echo "$2  $file.tmp" | sha256sum -c -
+                mv "$file.tmp" "$file"
+              }
+              fetch_plugin Geyser-Spigot 0303a7bbdab52ba7d8474b45aea3336119228687ef696cae9d95f397ba32695a \
+                https://download.geysermc.org/v2/projects/geyser/versions/2.13.0/builds/1359/downloads/spigot
+              fetch_plugin floodgate 139e2cf7fbe5cc58f2533c1fc560395cbf1b7cd304667c6b19537e1486c628f1 \
+                https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/143/downloads/spigot
+              fetch_plugin ViaVersion 89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00 \
+                https://github.com/ViaVersion/ViaVersion/releases/download/5.13.2/ViaVersion-5.13.2.jar
+              cp /config/geyser.yml /data/plugins/Geyser-Spigot/config.yml.tmp
+              mv /data/plugins/Geyser-Spigot/config.yml.tmp /data/plugins/Geyser-Spigot/config.yml
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /config, readOnly: true}
       containers:
         - name: paper
           image: registry.suzunaan.internal/takamagahara/minecraft:1.21.11-69@sha256:7efb35cba6aaa4f9d67402e3c1c09925b92d16dd063034b0991d5c358215709a
+          ports:
+            - {name: bedrock, containerPort: 19132, protocol: UDP}
           env:
             - name: JAVA_TOOL_OPTIONS
               value: "-Xms4G -Xmx8G -XX:+UseG1GC"
@@ -71,6 +110,9 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /app/data}
             - {name: tmp, mountPath: /tmp}
+            - {name: data, mountPath: /app/data/plugins/Geyser-Spigot.jar, subPath: .bedrock/Geyser-Spigot.jar, readOnly: true}
+            - {name: data, mountPath: /app/data/plugins/floodgate.jar, subPath: .bedrock/floodgate.jar, readOnly: true}
+            - {name: data, mountPath: /app/data/plugins/ViaVersion.jar, subPath: .bedrock/ViaVersion.jar, readOnly: true}
         - name: proxy
           image: docker.io/library/haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
           args: [haproxy, -W, -db, -f, /config/haproxy.cfg]
