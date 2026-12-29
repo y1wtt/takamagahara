@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Initialize', 'Unseal', 'Import', 'Apply', 'Verify', 'Manifests', 'Discord')]
+    [ValidateSet('Initialize', 'Unseal', 'Import', 'Apply', 'Verify', 'Manifests', 'Discord', 'Oidc')]
     [string]$Action
 )
 
@@ -82,11 +82,14 @@ if ($status.sealed) { throw 'OpenBao is still sealed.' }
 if ($Action -in @('Initialize', 'Unseal')) {
     Write-Output 'OpenBao is unsealed.'
 } else {
-    $wslScript = (wsl -d Debian --exec wslpath -a (Join-Path $PSScriptRoot 'migrate.py')).Trim()
+    $scriptName = if ($Action -eq 'Oidc') { 'configure-oidc.py' } else { 'migrate.py' }
+    $wslScript = (wsl -d Debian --exec wslpath -a (Join-Path $PSScriptRoot $scriptName)).Trim()
     $clear = [Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($bootstrapFile), $null, $scope)
     try {
         $state = [Text.Encoding]::UTF8.GetString($clear) | ConvertFrom-Json
-        if ($Action -eq 'Discord') {
+        if ($Action -eq 'Oidc') {
+            $state.root_token | wsl -d Debian --exec python3 $wslScript
+        } elseif ($Action -eq 'Discord') {
             $guild = Read-Host 'Discord Guild ID' -AsSecureString
             $token = Read-Host 'Discord Bot token' -AsSecureString
             $credentials = @{

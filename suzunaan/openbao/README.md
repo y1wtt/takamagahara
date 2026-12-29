@@ -4,6 +4,8 @@ OpenBao は `openbao` 名前空間で稼働し、Ceph の PVC に Raft データ
 
 LAN 内の管理 UI は `https://openbao.suzunaan.internal/` から開く。Cilium Ingress は TLS を OpenBao にパススルーし、OpenBao は Suzunaan CA の証明書を自動で再読み込みする。
 
+UI のログイン方法で **OIDC** を選ぶと Suzunaan の Ory で認証できる。`suzunaan-admin` ロールは Argo CD と Ceph の既存管理者に限定され、OpenBao の `suzunaan` にあるアプリ用 Secret の閲覧と更新を許可する。
+
 ## アンシール
 
 初期 root トークンとアンシール鍵は、初期化した Windows ユーザーの `%LOCALAPPDATA%\OpenBao\Suzunaan\bootstrap.dpapi` に保管する。Windows DPAPI の CurrentUser で暗号化しているため、復号には同じ Windows ユーザーの DPAPI 環境が必要。OpenBao の Pod が再起動したら、管理端末からアンシールする。
@@ -17,6 +19,14 @@ wsl -d Debian --exec kubectl -n openbao port-forward --address=127.0.0.1 pod/ope
 ```powershell
 ./suzunaan/openbao/bootstrap.ps1 -Action Unseal
 ```
+
+OIDC の初期設定を再実行する場合は、同じ OpenBao のポートフォワードと、次の Hydra 管理 API へのポートフォワードを使う。
+
+```powershell
+wsl -d Debian --exec kubectl -n ory port-forward --address=127.0.0.1 deployment/hydra 18445:4445
+```
+
+別の PowerShell で `./suzunaan/openbao/bootstrap.ps1 -Action Oidc` を実行する。OIDC クライアントの資格情報は OpenBao の `suzunaan/openbao/ory-oidc` に保存される。
 
 ## アプリケーションの Secret
 
