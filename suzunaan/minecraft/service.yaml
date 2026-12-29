@@ -19,3 +19,11 @@ spec:
       port: 19132
       targetPort: bedrock
       protocol: UDP
+    - name: signaling
+      port: 19132
+      targetPort: signaling
+      protocol: TCP
+    - name: nethernet
+      port: 19133
+      targetPort: nethernet
+      protocol: UDP

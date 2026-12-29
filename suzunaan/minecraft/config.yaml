@@ -74,6 +74,13 @@ data:
     bedrock:
       address: 0.0.0.0
       port: 19132
+      transport: both
+      webrtc-port: 19133
+      signaling:
+        mode: builtin
+        advertise-addresses:
+          - minecraft.y1wtt.net:19133
+          - 10.20.0.4:19133
     java:
       auth-type: floodgate
     advanced:

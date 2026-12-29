@@ -51,6 +51,23 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: config, mountPath: /config, readOnly: true}
+        # The distroless Paper image lacks OpenSSL 3 for NetherNet's native WebRTC library.
+        - name: initialize-openssl
+          image: docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+          command: [sh, -ec]
+          args:
+            - cp /usr/lib/*-linux-gnu/libcrypto.so.3 /usr/lib/*-linux-gnu/libssl.so.3 /openssl/
+          securityContext:
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 10m, memory: 8Mi}
+            limits: {memory: 32Mi}
+          volumeMounts:
+            - {name: openssl, mountPath: /openssl}
         - name: initialize-bedrock
           image: docker.io/curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
           command: [sh, -ec]
@@ -93,7 +110,10 @@ spec:
           image: registry.suzunaan.internal/takamagahara/minecraft:1.21.11-69@sha256:7efb35cba6aaa4f9d67402e3c1c09925b92d16dd063034b0991d5c358215709a
           ports:
             - {name: bedrock, containerPort: 19132, protocol: UDP}
+            - {name: signaling, containerPort: 19132, protocol: TCP}
+            - {name: nethernet, containerPort: 19133, protocol: UDP}
           env:
+            - {name: LD_LIBRARY_PATH, value: /openssl}
             - name: JAVA_TOOL_OPTIONS
               value: "-Xms4G -Xmx8G -XX:+UseG1GC"
           resources:
@@ -110,6 +130,7 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /app/data}
             - {name: tmp, mountPath: /tmp}
+            - {name: openssl, mountPath: /openssl, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/Geyser-Spigot.jar, subPath: .bedrock/Geyser-Spigot.jar, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/floodgate.jar, subPath: .bedrock/floodgate.jar, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/ViaVersion.jar, subPath: .bedrock/ViaVersion.jar, readOnly: true}
@@ -136,6 +157,9 @@ spec:
           volumeMounts:
             - {name: proxy, mountPath: /config, readOnly: true}
       volumes:
+        - name: openssl
+          emptyDir:
+            sizeLimit: 16Mi
         - name: data
           persistentVolumeClaim:
             claimName: minecraft-world
