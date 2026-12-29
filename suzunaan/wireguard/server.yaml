@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wireguard
+  annotations:
+    lbipam.cilium.io/ips: "10.20.0.5"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Local
+  selector: {app: wireguard}
+  ports:
+    - {name: wireguard, port: 51820, protocol: UDP, targetPort: wireguard}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wireguard
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: wireguard}
+  template:
+    metadata:
+      labels: {app: wireguard}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: wireguard
+          image: docker.io/linuxserver/wireguard@sha256:86067540fddbd991baa16ddb21ece0f51af2fad829ab2221c443d3e6b243bff3
+          command: ["/bin/sh", "/app/start.sh"]
+          ports:
+            - {name: wireguard, containerPort: 51820, protocol: UDP}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+              add: ["NET_ADMIN"]
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test \"$(wg show wg0 listen-port)\" = 51820"]
+            periodSeconds: 10
+          volumeMounts:
+            - {name: config, mountPath: /app, readOnly: true}
+            - {name: server, mountPath: /keys, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: wireguard-config}
+        - name: server
+          secret:
+            secretName: server
+            defaultMode: 0400
