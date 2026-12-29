@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: openbao-ui
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: openbao
+    app.kubernetes.io/name: openbao
+    component: server
+    openbao-active: "true"
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8202
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openbao-ui
+  annotations:
+    ingress.cilium.io/tls-passthrough: "enabled"
+spec:
+  ingressClassName: cilium
+  tls:
+    - hosts: [openbao.suzunaan.internal]
+      secretName: openbao-ui-tls
+  rules:
+    - host: openbao.suzunaan.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: openbao-ui
+                port:
+                  name: https

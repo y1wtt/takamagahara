@@ -20,9 +20,15 @@ server:
     - name: listener-tls
       secret:
         secretName: openbao-listener-tls
+    - name: ui-tls
+      secret:
+        secretName: openbao-ui-tls
   volumeMounts:
     - name: listener-tls
       mountPath: /openbao/tls
+      readOnly: true
+    - name: ui-tls
+      mountPath: /openbao/ui-tls
       readOnly: true
   ha:
     enabled: true
@@ -34,7 +40,7 @@ server:
       enabled: true
       setNodeId: true
       config: |
-        ui = false
+        ui = true
         disable_mlock = true
 
         listener "tcp" {
@@ -42,6 +48,15 @@ server:
           cluster_address = "[::]:8201"
           tls_cert_file = "/openbao/tls/tls.crt"
           tls_key_file = "/openbao/tls/tls.key"
+          tls_auto_reload = true
+        }
+
+        listener "tcp" {
+          address = "[::]:8202"
+          cluster_address = "[::]:8203"
+          tls_cert_file = "/openbao/ui-tls/tls.crt"
+          tls_key_file = "/openbao/ui-tls/tls.key"
+          tls_auto_reload = true
         }
 
         storage "raft" {

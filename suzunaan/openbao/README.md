@@ -2,6 +2,8 @@
 
 OpenBao は `openbao` 名前空間で稼働し、Ceph の PVC に Raft データを保存する。API はクラスタ内の `https://openbao.openbao.svc:8200` で待ち受ける。
 
+LAN 内の管理 UI は `https://openbao.suzunaan.internal/` から開く。Cilium Ingress は TLS を OpenBao にパススルーし、OpenBao は Suzunaan CA の証明書を自動で再読み込みする。
+
 ## アンシール
 
 初期 root トークンとアンシール鍵は、初期化した Windows ユーザーの `%LOCALAPPDATA%\OpenBao\Suzunaan\bootstrap.dpapi` に保管する。Windows DPAPI の CurrentUser で暗号化しているため、復号には同じ Windows ユーザーの DPAPI 環境が必要。OpenBao の Pod が再起動したら、管理端末からアンシールする。
