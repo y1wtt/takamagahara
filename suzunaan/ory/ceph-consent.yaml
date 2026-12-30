@@ -9,10 +9,38 @@ data:
 
     const adminUrl = new URL("http://hydra:4445");
     const consentPath = "/admin/oauth2/auth/requests/consent";
-    const adminSubject = process.env.CEPH_ADMIN_SUBJECT;
-    if (!adminSubject) throw new Error("A Ceph administrator subject is required");
+    const { readFileSync } = require("node:fs");
+    const clients = new Set(["argocd", "headlamp", "ceph-dashboard", "harbor", "openbao"]);
 
-    async function grantCephRole(path, body) {
+    function groupsFor(subject, membership) {
+      if (!subject || !membership.admins?.length) throw Error("Missing subject or administrator");
+      return ["admins", "viewers"].filter(group => {
+        const members = membership[group];
+        if (!Array.isArray(members)) throw Error("Invalid membership");
+        return members.includes(subject);
+      }).map(group => "suzunaan:" + group);
+    }
+
+    function applyGroups(consent, grant, membership) {
+      const id = consent.client?.client_id;
+      if (!clients.has(id)) return grant;
+      const groups = groupsFor(consent.subject, membership);
+      const admin = groups.includes("suzunaan:admins");
+      if (!groups.length || (id === "openbao" && !admin)) return null;
+      if (!grant.grant_scope?.includes("openid")) return null;
+      grant.session ??= {};
+      const claims = (grant.session.id_token ??= {});
+      claims.groups = groups;
+      delete claims.roles;
+      if (id === "ceph-dashboard") {
+        claims.roles = [admin ? "administrator" : "read-only"];
+        claims.name ??= claims.preferred_username || consent.subject;
+        claims.email ??= "";
+      }
+      return grant;
+    }
+
+    async function grantRoles(path, body) {
       const challenge = path.searchParams.get("consent_challenge");
       if (!challenge) return { status: 400 };
 
@@ -22,24 +50,17 @@ data:
       if (!response.ok) return { status: 502 };
 
       const consent = await response.json();
-      if (consent.client?.client_id !== "ceph-dashboard") return { body };
-      if (consent.subject !== adminSubject) {
-        const reject = new URL(consentPath + "/reject", adminUrl);
-        reject.searchParams.set("consent_challenge", challenge);
-        return {
-          path: reject,
-          body: JSON.stringify({ error: "access_denied", error_description: "Ceph access is restricted" }),
-        };
-      }
-
-      const grant = JSON.parse(body);
-      if (!grant.grant_scope?.includes("openid")) return { status: 403 };
-      grant.session ??= {};
-      const claims = (grant.session.id_token ??= {});
-      claims.roles = ["administrator"];
-      claims.name ??= claims.preferred_username || adminSubject;
-      claims.email ??= "";
-      return { body: JSON.stringify(grant) };
+      if (!clients.has(consent.client?.client_id)) return { body };
+      // Read the projected ConfigMap on every approval, including skipped prompts.
+      const membership = JSON.parse(readFileSync("/membership/groups.json", "utf8"));
+      const grant = applyGroups(consent, JSON.parse(body), membership);
+      if (grant) return { body: JSON.stringify(grant) };
+      const reject = new URL(consentPath + "/reject", adminUrl);
+      reject.searchParams.set("consent_challenge", challenge);
+      return {
+        path: reject,
+        body: JSON.stringify({error: "access_denied", error_description: "Access is restricted"}),
+      };
     }
 
     async function forward(request, response) {
@@ -54,7 +75,7 @@ data:
       }
       let body = Buffer.concat(chunks);
       if (request.method === "PUT" && path.pathname === consentPath + "/accept") {
-        const grant = await grantCephRole(path, body);
+        const grant = await grantRoles(path, body);
         if (grant.status) return response.writeHead(grant.status).end();
         path = grant.path ?? path;
         body = grant.body;
@@ -80,7 +101,8 @@ data:
       upstream.end(body);
     }
 
-    http.createServer((request, response) => {
+    module.exports = { applyGroups };
+    if (require.main === module) http.createServer((request, response) => {
       if (request.method === "GET" && request.url === "/health/ready") {
         response.writeHead(204).end();
         return;

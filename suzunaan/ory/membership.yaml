@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ory-membership
+  namespace: ory
+data:
+  # Kratos identity UUIDs only. Never derive membership from editable traits.
+  groups.json: |
+    {
+      "admins": ["8663dbc5-022b-4b60-860d-bfbb71833437"],
+      "viewers": []
+    }

@@ -315,9 +315,6 @@ spec:
         - name: ceph-consent
           image: oryd/kratos-selfservice-ui-node:v26.2.0@sha256:46a7bac1ad0c67c692b37d0380613fd4618fd751afac2c5314aa8d3ae77ef1f0
           command: [node, /etc/ceph-consent/consent.js]
-          env:
-            - name: CEPH_ADMIN_SUBJECT
-              value: 8663dbc5-022b-4b60-860d-bfbb71833437
           readinessProbe:
             exec:
               command:
@@ -331,8 +328,11 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           volumeMounts:
+            - {name: membership, mountPath: /membership, readOnly: true}
             - {name: ceph-consent, mountPath: /etc/ceph-consent, readOnly: true}
       volumes:
+        - name: membership
+          configMap: {name: ory-membership}
         - name: dashboard
           configMap: {name: ory-dashboard}
         - name: prepared
