@@ -1,0 +1,53 @@
+webpage-title: Suzunaan Minecraft
+webserver-bindaddress: 127.0.0.1
+webserver-port: 8123
+allow-symlinks: false
+login-enabled: false
+login-required: false
+deftemplatesuffix: lowres
+storage:
+  type: filetree
+components:
+  - class: org.dynmap.ClientConfigurationComponent
+  - class: org.dynmap.InternalClientUpdateComponent
+    sendposition: true
+    sendhealth: false
+    allowwebchat: false
+    hideifspectator: true
+    hide-if-invisiblity-potion: true
+  - class: org.dynmap.MarkersComponent
+    type: markers
+    showspawn: true
+    showofflineplayers: false
+    showspawnbeds: false
+  - class: org.dynmap.ClientComponent
+    type: playermarkers
+    showplayerfaces: true
+    showplayerhealth: false
+  - class: org.dynmap.ClientComponent
+    type: link
+  - class: org.dynmap.ClientComponent
+    type: timeofdayclock
+    showweather: true
+  - class: org.dynmap.ClientComponent
+    type: coord
+render-triggers:
+  - blockplaced
+  - blockbreak
+  - leavesdecay
+  - blockburn
+  - chunkgenerated
+  - blockformed
+  - blockfaded
+  - blockspread
+  - pistonmoved
+  - explosion
+  - structuregrow
+  - blockgrow
+tiles-rendered-at-once: 1
+parallelrendercnt: 1
+fullrender-min-tps: 18.0
+update-min-tps: 18.0
+per-tick-time-limit: 15
+saverestorepending: true
+save-pending-period: 300

@@ -5,7 +5,11 @@ resources:
   - server.yaml
   - storage.yaml
   - service.yaml
+  - dynmap.yaml
 configMapGenerator:
+  - name: dynmap-settings
+    files:
+      - configuration.txt
   - name: minecraft-proxy
     files:
       - haproxy.cfg

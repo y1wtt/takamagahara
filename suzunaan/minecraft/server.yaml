@@ -38,6 +38,9 @@ spec:
                 cp /config/paper-global.yml /data/config/paper-global.yml
               fi
               chown 0:1000 /data /data/config /data/config/paper-global.yml
+              mkdir -p /map/plugin
+              cp /settings/configuration.txt /map/plugin/configuration.txt.tmp
+              mv /map/plugin/configuration.txt.tmp /map/plugin/configuration.txt
           securityContext:
             runAsUser: 0
             allowPrivilegeEscalation: false
@@ -51,6 +54,8 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: config, mountPath: /config, readOnly: true}
+            - {name: dynmap, mountPath: /map}
+            - {name: dynmap-settings, mountPath: /settings, readOnly: true}
         # The distroless Paper image lacks OpenSSL 3 for NetherNet's native WebRTC library.
         - name: initialize-openssl
           image: docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
@@ -68,7 +73,7 @@ spec:
             limits: {memory: 32Mi}
           volumeMounts:
             - {name: openssl, mountPath: /openssl}
-        - name: initialize-bedrock
+        - name: initialize-plugins
           image: docker.io/curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
           command: [sh, -ec]
           args:
@@ -91,6 +96,9 @@ spec:
                 https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/143/downloads/spigot
               fetch_plugin ViaVersion 89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00 \
                 https://github.com/ViaVersion/ViaVersion/releases/download/5.13.2/ViaVersion-5.13.2.jar
+              # CurseForge release 3.8 (the embedded plugin metadata still says 3.7-SNAPSHOT).
+              fetch_plugin dynmap 4771dbe8cbb3ec6a3ee080141361de6d822eac55b55aad7c9e5de031423a6dd7 \
+                https://edge.forgecdn.net/files/7460/127/Dynmap-3.8-spigot.jar
               cp /config/geyser.yml /data/plugins/Geyser-Spigot/config.yml.tmp
               mv /data/plugins/Geyser-Spigot/config.yml.tmp /data/plugins/Geyser-Spigot/config.yml
           securityContext:
@@ -107,6 +115,7 @@ spec:
             - {name: config, mountPath: /config, readOnly: true}
       containers:
         - name: paper
+          stdin: true
           image: registry.suzunaan.internal/takamagahara/minecraft:1.21.11-69@sha256:7efb35cba6aaa4f9d67402e3c1c09925b92d16dd063034b0991d5c358215709a
           ports:
             - {name: bedrock, containerPort: 19132, protocol: UDP}
@@ -131,6 +140,8 @@ spec:
             - {name: data, mountPath: /app/data}
             - {name: tmp, mountPath: /tmp}
             - {name: openssl, mountPath: /openssl, readOnly: true}
+            - {name: dynmap, mountPath: /app/data/plugins/dynmap, subPath: plugin}
+            - {name: data, mountPath: /app/data/plugins/dynmap.jar, subPath: .bedrock/dynmap.jar, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/Geyser-Spigot.jar, subPath: .bedrock/Geyser-Spigot.jar, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/floodgate.jar, subPath: .bedrock/floodgate.jar, readOnly: true}
             - {name: data, mountPath: /app/data/plugins/ViaVersion.jar, subPath: .bedrock/ViaVersion.jar, readOnly: true}
@@ -140,6 +151,7 @@ spec:
           ports:
             - {name: minecraft, containerPort: 25566}
             - {name: health, containerPort: 8080}
+            - {name: dynmap, containerPort: 8124}
           readinessProbe:
             httpGet: {path: /ready, port: health}
             periodSeconds: 5
@@ -157,6 +169,12 @@ spec:
           volumeMounts:
             - {name: proxy, mountPath: /config, readOnly: true}
       volumes:
+        - name: dynmap
+          persistentVolumeClaim:
+            claimName: dynmap
+        - name: dynmap-settings
+          configMap:
+            name: dynmap-settings
         - name: openssl
           emptyDir:
             sizeLimit: 16Mi
