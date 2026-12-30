@@ -19,13 +19,6 @@ Harbor の非公開プロジェクトへのアクセスはプロジェクト側�
 ## 初回移行と制御プレーン復旧
 
 1. Ory のグループ発行を先に反映する。既存のクライアント ID と sub を維持する。
-2. 各 API サーバーで /etc/kubernetes/pki/suzunaan-oidc-authentication.yaml の jwt 配下の claimMappings.groups を以下の設定にする。ipxe-preseed の ansible/files/suzunaan-oidc-authentication.yaml も同じ設定にする。issuer、CA、audiences、username は維持する。復帰したサーバーもロードバランサーに戻す前に確認する。
-
-   ```yaml
-   groups:
-     claim: groups
-     prefix: "ory:"
-   ```
-
+2. 新規 CP の初期ファイルは kubeadm join の前に配置する。以降は [oidc-sync](../oidc-sync/README.md) が復帰した CP も含めて同期する。
 3. Headlamp と Argo CD のグループ割り当てを反映する。管理用クライアント証明書で接続を維持し、管理者がクラスタを管理でき、閲覧者が Secret を取得できないことを確認する。
 4. [OpenBao の手順](../openbao/README.md) でローカルのポートフォワードを用意し、bootstrap.ps1 の Oidc で OpenBao、Rbac で Harbor の設定を反映する。harbor-secrets の ExternalSecret 同期後に harbor-core をローリング再起動する。

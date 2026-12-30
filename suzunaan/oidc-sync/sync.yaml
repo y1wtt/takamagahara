@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: oidc-sync
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: suzunaan-oidc-sync
+rules:
+  - nonResourceURLs: ["/metrics"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: suzunaan-oidc-sync
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: suzunaan-oidc-sync
+subjects:
+  - kind: ServiceAccount
+    name: oidc-sync
+    namespace: oidc-sync
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: oidc-sync
+spec:
+  selector:
+    matchLabels: {app: oidc-sync}
+  minReadySeconds: 20
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 1}
+  template:
+    metadata:
+      labels: {app: oidc-sync}
+    spec:
+      serviceAccountName: oidc-sync
+      automountServiceAccountToken: true
+      terminationGracePeriodSeconds: 100
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+        kubernetes.io/os: linux
+      tolerations:
+        - {key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: sync
+          image: docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+          command: [python, -Iu, -c, "raise RuntimeError('render with kustomize')"]
+          env:
+            - name: NODE_IP
+              valueFrom: {fieldRef: {fieldPath: status.hostIP}}
+            - name: CONFIG_SHA256
+              value: a0c65876bab90ff8459a1544928b1b5c12d2b16f86998a27e3418433570269eb
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 5m, memory: 24Mi}
+            limits: {memory: 96Mi}
+          readinessProbe:
+            exec: {command: [test, -f, /run/sync/ready]}
+            periodSeconds: 10
+            failureThreshold: 1
+          volumeMounts:
+            - {name: source, mountPath: /source, readOnly: true}
+            - {name: target, mountPath: /authentication.yaml}
+            - {name: backup, mountPath: /backup}
+            - {name: runtime, mountPath: /run/sync}
+      volumes:
+        - name: source
+          configMap:
+            name: oidc-source
+            items:
+              - {key: authentication.yaml, path: authentication.yaml}
+        - name: target
+          hostPath:
+            path: /etc/kubernetes/pki/suzunaan-oidc-authentication.yaml
+            type: File
+        - name: backup
+          hostPath: {path: /var/lib/suzunaan-oidc-sync, type: DirectoryOrCreate}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}

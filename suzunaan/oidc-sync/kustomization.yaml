@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: oidc-sync
+resources:
+  - sync.yaml
+configMapGenerator:
+  - name: oidc-source
+    files: [authentication.yaml, sync.py]
+generatorOptions:
+  immutable: true
+# Put the executable in the Pod template. The mounted file is data only.
+replacements:
+  - source:
+      kind: ConfigMap
+      name: oidc-source
+      fieldPath: data.[sync.py]
+    targets:
+      - select:
+          kind: DaemonSet
+        fieldPaths: [spec.template.spec.containers.0.command.3]
