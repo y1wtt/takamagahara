@@ -74,8 +74,7 @@ def snapshot():
         command("save-off", ("saving is now disabled",))
         command("save-all flush", ("saved the game", "saved the world"))
         restic("backup", "--host", "minecraft", "--one-file-system",
-               "--iexclude", str(DATA / "plugins/dynmap*"),
-               "--iexclude", str(DATA / ".bedrock/dynmap*"),
+               "--iexclude", "dynmap*",
                "--exclude", str(DATA / "logs/latest.log"), str(DATA), timeout=900)
     finally:
         resume()
