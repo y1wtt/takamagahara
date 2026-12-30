@@ -1,0 +1,110 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: public-ingress
+  namespace: argocd
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: public-ingress
+  source:
+    repoURL: https://traefik.github.io/charts
+    chart: traefik
+    targetRevision: 43.4.0
+    helm:
+      releaseName: public-ingress
+      skipCrds: true
+      valuesObject:
+        fullnameOverride: public-ingress
+        # Keep Secret access local while retaining cluster-wide IngressClass discovery.
+        rbac:
+          enabled: false
+        serviceAccount:
+          name: public-ingress
+        extraObjects:
+          - apiVersion: v1
+            kind: ServiceAccount
+            metadata: {name: public-ingress, namespace: public-ingress}
+            automountServiceAccountToken: false
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata: {name: public-ingress-discovery}
+            rules:
+              - apiGroups: [networking.k8s.io]
+                resources: [ingressclasses]
+                verbs: [get, list, watch]
+              - apiGroups: [""]
+                resources: [nodes, namespaces]
+                verbs: [get, list, watch]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRoleBinding
+            metadata: {name: public-ingress-discovery}
+            roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: public-ingress-discovery}
+            subjects:
+              - {kind: ServiceAccount, name: public-ingress, namespace: public-ingress}
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: ClusterRole
+            metadata: {name: public-ingress-routes}
+            rules:
+              - apiGroups: [""]
+                resources: [services, secrets, configmaps]
+                verbs: [get, list, watch]
+              - apiGroups: [discovery.k8s.io]
+                resources: [endpointslices]
+                verbs: [get, list, watch]
+              - apiGroups: [networking.k8s.io]
+                resources: [ingresses]
+                verbs: [get, list, watch]
+              - apiGroups: [networking.k8s.io]
+                resources: [ingresses/status]
+                verbs: [update]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata: {name: public-ingress-routes, namespace: minecraft}
+            roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: public-ingress-routes}
+            subjects:
+              - {kind: ServiceAccount, name: public-ingress, namespace: public-ingress}
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: Role
+            metadata: {name: public-ingress-service, namespace: public-ingress}
+            rules:
+              - apiGroups: [""]
+                resources: [services]
+                verbs: [get, list, watch]
+          - apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+            metadata: {name: public-ingress-service, namespace: public-ingress}
+            roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: public-ingress-service}
+            subjects:
+              - {kind: ServiceAccount, name: public-ingress, namespace: public-ingress}
+        deployment:
+          replicas: 2
+        api:
+          dashboard: false
+        ingressClass:
+          name: public
+          isDefaultClass: false
+        providers:
+          kubernetesCRD:
+            enabled: false
+          kubernetesIngress:
+            ingressClass: public
+            namespaces: [minecraft]
+            allowExternalNameServices: false
+            publishedService:
+              enabled: true
+        ports:
+          web:
+            enabled: false
+        service:
+          annotations:
+            lbipam.cilium.io/ips: "10.20.0.6"
+          spec:
+            allocateLoadBalancerNodePorts: false
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
