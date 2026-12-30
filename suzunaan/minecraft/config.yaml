@@ -10,14 +10,14 @@ data:
     allow-flight=false
     allow-nether=true
     broadcast-console-to-ops=true
-    broadcast-rcon-to-ops=true
+    broadcast-rcon-to-ops=false
     bug-report-link=
     debug=false
     difficulty=normal
     enable-command-block=false
     enable-jmx-monitoring=false
     enable-query=false
-    enable-rcon=false
+    enable-rcon=true
     enable-status=true
     enforce-secure-profile=true
     enforce-whitelist=false

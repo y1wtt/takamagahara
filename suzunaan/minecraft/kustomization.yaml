@@ -4,9 +4,13 @@ resources:
   - config.yaml
   - server.yaml
   - storage.yaml
+  - backup.yaml
   - service.yaml
   - dynmap.yaml
 configMapGenerator:
+  - name: minecraft-backup
+    files:
+      - backup.py
   - name: dynmap-settings
     files:
       - configuration.txt

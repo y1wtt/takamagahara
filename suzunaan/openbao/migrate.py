@@ -1,6 +1,7 @@
 import base64
 import json
 import re
+import secrets
 import ssl
 import subprocess
 import sys
@@ -36,8 +37,8 @@ def resource(api, kind, namespace, name, payload):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord", "certmanagerdns01", "rbac"}:
-        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord|certmanagerdns01|rbac")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord", "minecraftbackup", "certmanagerdns01", "rbac"}:
+        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord|minecraftbackup|certmanagerdns01|rbac")
     action = sys.argv[1]
     token = sys.stdin.readline().strip()
     if not token:
@@ -60,6 +61,18 @@ def main():
             if absent_ok and error.code == 404:
                 return None
             sys.exit(f"OpenBao {path} returned HTTP {error.code}")
+
+    if action == "minecraftbackup":
+        path = "suzunaan/data/minecraft/restic"
+        current = bao(path, absent_ok=True)
+        if current is None:
+            bao(path, {"options": {"cas": 0}, "data": {"password": secrets.token_hex(32)}})
+            print("Created Minecraft restic password in OpenBao")
+        elif not current["data"]["data"].get("password"):
+            sys.exit("Missing restic password in existing record")
+        else:
+            print("Keeping existing Minecraft restic password")
+        return
 
     if action == "certmanagerdns01":
         role = "eso-cert-manager-dns01"

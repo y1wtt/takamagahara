@@ -1,0 +1,32 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: minecraft-restic
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 15m
+  secretStoreRef:
+    kind: SecretStore
+    name: openbao
+  target:
+    name: minecraft-restic
+  data:
+    - secretKey: password
+      remoteRef:
+        key: minecraft/restic
+        property: password
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: minecraft-backup
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-hdd-ec21
+  resources:
+    requests:
+      storage: 200Gi

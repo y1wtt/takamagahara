@@ -31,6 +31,12 @@ spec:
               mkdir -p /data/config
               for file in server.properties eula.txt; do
                 cp /config/"$file" /data/"$file".tmp
+                if [ "$file" = server.properties ]; then
+                  password=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+                  test "$(echo -n "$password" | wc -c)" -eq 64
+                  sed -i "s/^rcon.password=.*/rcon.password=$password/" /data/server.properties.tmp
+                  chmod 600 /data/server.properties.tmp
+                fi
                 chown 0:1000 /data/"$file".tmp
                 mv /data/"$file".tmp /data/"$file"
               done
@@ -113,7 +119,43 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: config, mountPath: /config, readOnly: true}
+        - name: install-restic
+          image: docker.io/restic/restic:0.18.1@sha256:39d9072fb5651c80d75c7a811612eb60b4c06b32ffe87c2e9f3c7222e1797e76
+          command: [sh, -ec, 'cp "$(command -v restic)" /tools/restic']
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: tools, mountPath: /tools}
       containers:
+        - name: backup
+          image: docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+          command: [python, -u, /scripts/backup.py]
+          env:
+            - {name: RESTIC_REPOSITORY, value: /backup/repo}
+            - {name: RESTIC_PASSWORD_FILE, value: /credentials/password}
+            - {name: RESTIC_CACHE_DIR, value: /tmp/cache}
+            - {name: GOMAXPROCS, value: "2"}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: data, mountPath: /data, readOnly: true}
+            - {name: backup, mountPath: /backup}
+            - {name: tools, mountPath: /tools, readOnly: true}
+            - {name: scripts, mountPath: /scripts, readOnly: true}
+            - {name: credentials, mountPath: /credentials, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+
         - name: paper
           stdin: true
           image: registry.suzunaan.internal/takamagahara/minecraft:1.21.11-69@sha256:7efb35cba6aaa4f9d67402e3c1c09925b92d16dd063034b0991d5c358215709a
@@ -169,6 +211,20 @@ spec:
           volumeMounts:
             - {name: proxy, mountPath: /config, readOnly: true}
       volumes:
+        - name: backup
+          persistentVolumeClaim:
+            claimName: minecraft-backup
+        - name: tools
+          emptyDir: {sizeLimit: 64Mi}
+        - name: scratch
+          emptyDir: {sizeLimit: 2Gi}
+        - name: scripts
+          configMap:
+            name: minecraft-backup
+        - name: credentials
+          secret:
+            secretName: minecraft-restic
+            defaultMode: 0400
         - name: dynmap
           persistentVolumeClaim:
             claimName: dynmap
