@@ -280,6 +280,13 @@ spec:
       labels: {app: login}
     spec:
       automountServiceAccountToken: false
+      initContainers:
+        - name: prepare-dashboard
+          image: oryd/kratos-selfservice-ui-node:v26.2.0@sha256:46a7bac1ad0c67c692b37d0380613fd4618fd751afac2c5314aa8d3ae77ef1f0
+          command: [node, /dashboard/prepare.js]
+          volumeMounts:
+            - {name: dashboard, mountPath: /dashboard, readOnly: true}
+            - {name: prepared, mountPath: /prepared}
       containers:
         - name: login
           image: oryd/kratos-selfservice-ui-node:v26.2.0@sha256:46a7bac1ad0c67c692b37d0380613fd4618fd751afac2c5314aa8d3ae77ef1f0
@@ -290,6 +297,8 @@ spec:
             - {name: KRATOS_BROWSER_URL, value: "https://login.suzunaan.internal/"}
             - {name: KRATOS_ADMIN_URL, value: "http://kratos:4434"}
             - {name: HYDRA_ADMIN_URL, value: "http://127.0.0.1:9081"}
+            # Remember explicit opt-ins until the user revokes them.
+            - {name: REMEMBER_CONSENT_SESSION_FOR_SECONDS, value: "0"}
             - {name: CSRF_COOKIE_NAME, value: "__Host-suzunaan-csrf"}
             - name: COOKIE_SECRET
               valueFrom:
@@ -297,6 +306,10 @@ spec:
             - name: CSRF_COOKIE_SECRET
               valueFrom:
                 secretKeyRef: {name: ory-secrets, key: ui-csrf-secret}
+          volumeMounts:
+            - {name: dashboard, mountPath: /dashboard, readOnly: true}
+            - {name: prepared, mountPath: /usr/src/app/lib/index.js, subPath: index.js, readOnly: true}
+            - {name: prepared, mountPath: /usr/src/app/views, subPath: views, readOnly: true}
           readinessProbe:
             tcpSocket: {port: http}
         - name: ceph-consent
@@ -320,6 +333,10 @@ spec:
           volumeMounts:
             - {name: ceph-consent, mountPath: /etc/ceph-consent, readOnly: true}
       volumes:
+        - name: dashboard
+          configMap: {name: ory-dashboard}
+        - name: prepared
+          emptyDir: {}
         - name: ceph-consent
           configMap: {name: ceph-consent}
 ---

@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ory-dashboard
+  namespace: ory
+data:
+  prepare.js: |
+    const fs = require("node:fs");
+    // Register before the pinned UI's catch-all handler. Fail closed on image drift.
+    const source = fs.readFileSync("lib/index.js", "utf8");
+    const marker = "(0, routes_1.register404Route)(router);";
+    if (source.split(marker).length !== 2) throw Error("Unexpected Ory UI entry point");
+    fs.writeFileSync("/prepared/index.js", source.replace(marker,
+      'require("/dashboard/apps.js")(router, pkg_1.requireAuth(pkg_1.defaultConfig), doubleCsrfProtection);\n' + marker));
+    fs.cpSync("views", "/prepared/views", {recursive: true});
+    fs.copyFileSync("/dashboard/apps.hbs", "/prepared/views/apps.hbs");
+    for (const page of ["welcome", "session", "settings"]) {
+      const path = "/prepared/views/" + page + ".hbs";
+      fs.writeFileSync(path, '<p><a href="/apps">認可済みアプリを管理</a></p>\n' + fs.readFileSync(path, "utf8"));
+    }
+    const consent = "/prepared/views/consent.hbs";
+    fs.writeFileSync(consent, '<p>同意の保存を選ぶと、取り消すまで有効です。<a href="/apps" target="_blank" rel="noopener">認可済みアプリ</a>から取り消せます。</p>\n' + fs.readFileSync(consent, "utf8"));
+
+  apps.js: |
+    const endpoint = "/admin/oauth2/auth/sessions/consent";
+    async function list(subject) {
+      const url = new URL(endpoint, process.env.HYDRA_ADMIN_URL);
+      url.searchParams.set("subject", subject);
+      url.searchParams.set("page_size", "100");
+      const apps = new Map();
+      const signal = AbortSignal.timeout(10000);
+      for (;;) {
+        const response = await fetch(url, {signal, redirect: "error"});
+        if (!response.ok) throw Error("Consent lookup failed");
+        for (const grant of await response.json()) {
+          const client = grant.consent_request.client;
+          const id = client.client_id;
+          if (!id) throw Error("Missing client ID");
+          const app = apps.get(id) || {id, name: client.client_name || id,
+            auto: client.skip_consent, scopes: new Set()};
+          for (const scope of grant.grant_scope || []) app.scopes.add(scope);
+          if (grant.remember) app.saved = true;
+          apps.set(id, app);
+        }
+        const next = response.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/);
+        if (!next) break;
+        // Only reuse the cursor. Never follow a supplied host or change subjects.
+        const token = new URL(next[1], url).searchParams.get("page_token");
+        if (!token || token === url.searchParams.get("page_token")) throw Error("Invalid cursor");
+        url.searchParams.set("page_token", token);
+      }
+      return apps;
+    }
+
+    module.exports = (router, authenticate, csrf) => {
+      router.use("/apps", (req, res, next) => {
+        res.set({"Cache-Control": "no-store", "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "frame-ancestors 'none'; form-action 'self'; base-uri 'none'"});
+        next();
+      }, authenticate, csrf, (err, req, res, next) => res.sendStatus(403));
+
+      async function manage(req, res) {
+        const subject = req.session?.identity?.id;
+        if (!subject || !req.session.active) return res.sendStatus(401);
+        try {
+          const apps = await list(subject);
+          if (req.method === "POST") {
+            const id = req.body.client;
+            if (!apps.has(id)) return res.sendStatus(404);
+            const url = new URL(endpoint, process.env.HYDRA_ADMIN_URL);
+            url.search = new URLSearchParams({subject, client: id});
+            const result = await fetch(url, {method: "DELETE", redirect: "error",
+              signal: AbortSignal.timeout(5000)});
+            if (result.status !== 204) throw Error("Revoke failed");
+            return res.redirect(303, "/apps?revoked=1");
+          }
+          res.render("apps", {layout: false, csrf: req.csrfToken(),
+            revoked: req.query.revoked === "1",
+            apps: Array.from(apps.values(), app => ({...app, scopes: [...app.scopes].join(" · ")}))});
+        } catch {
+          res.status(502).send("認可情報を処理できませんでした。再読み込みして確認してください。");
+        }
+      }
+      router.get("/apps", manage);
+      router.post("/apps", manage);
+    };
+
+  apps.hbs: |
+    <!doctype html>
+    <html lang="ja">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>認可済みアプリ | Suzunaan</title>
+    <style>
+      body{margin:0;background:#f5f7fa;color:#192739;font:16px/1.65 system-ui,sans-serif}
+      main{max-width:44rem;margin:auto;padding:2rem 1rem}a{color:#165fa4}
+      article{background:white;border:1px solid #dae1e9;border-radius:14px;margin:1rem 0;padding:1.25rem;overflow-wrap:anywhere}
+      h1{font-size:1.75rem}h2{font-size:1.2rem;margin:0}small{color:#526378}
+      summary,button{cursor:pointer;color:#a62929}button{background:#a62929;color:white;border:0;padding:.7rem 1rem;border-radius:8px;font:inherit}
+      [role=status]{padding:1rem;background:#def5e9;color:#125b43}
+    </style>
+    <main>
+      <a href="/welcome">← ダッシュボード</a>
+      <h1>認可済みアプリ</h1>
+      <p>保存した同意は取り消すまで有効です。取り消すと、そのアプリに発行されたトークンも失効します。アプリ側のログイン状態が残る場合があります。</p>
+      {{#if revoked}}<p role="status">認可を取り消しました。</p>{{/if}}
+      {{#each apps}}
+      <article>
+        <h2>{{name}}</h2><small>{{id}}</small>
+        <p>{{#if auto}}自動認可 · 次回も同意画面は表示されません。{{else}}{{#if saved}}同意を保存済み{{else}}同意の保存なし{{/if}}{{/if}}</p>
+        <p>許可した範囲<br><small>{{scopes}}</small></p>
+        <details><summary>認可を取り消す</summary>
+          <form method="post" action="/apps">
+            <input type="hidden" name="_csrf" value="{{../csrf}}">
+            <input type="hidden" name="client" value="{{id}}">
+            <p>{{name}} に対するすべての認可を取り消しますか？</p>
+            <button>取り消しを確定</button>
+          </form>
+        </details>
+      </article>
+      {{else}}<p>認可済みのアプリはありません。</p>{{/each}}
+    </main>
+    </html>
