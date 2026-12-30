@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Initialize', 'Unseal', 'Import', 'Apply', 'Verify', 'Manifests', 'Discord', 'Oidc')]
+    [ValidateSet('Initialize', 'Unseal', 'Import', 'Apply', 'Verify', 'Manifests', 'Discord', 'Oidc', 'CertManagerDns01')]
     [string]$Action
 )
 

@@ -36,8 +36,8 @@ def resource(api, kind, namespace, name, payload):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord"}:
-        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord", "certmanagerdns01"}:
+        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord|certmanagerdns01")
     action = sys.argv[1]
     token = sys.stdin.readline().strip()
     if not token:
@@ -60,6 +60,28 @@ def main():
             if absent_ok and error.code == 404:
                 return None
             sys.exit(f"OpenBao {path} returned HTTP {error.code}")
+
+    if action == "certmanagerdns01":
+        role = "eso-cert-manager-dns01"
+        path = "suzunaan/data/cloudflare-ddns/credentials"
+        source = bao(path)["data"]["data"]
+        if source.get("domain") != "ddns.y1wtt.net" or source.get("token") in (None, "", "REPLACE_ME"):
+            sys.exit("Expected configured Cloudflare DDNS credentials")
+        policy = f'''path "{path}" {{ capabilities = ["read"] }}
+path "auth/token/lookup-self" {{ capabilities = ["read"] }}
+path "auth/token/revoke-self" {{ capabilities = ["update"] }}'''
+        bao(f"sys/policies/acl/{role}", {"policy": policy})
+        bao(f"auth/kubernetes/role/{role}", {
+            "bound_service_account_names": ["openbao-reader"],
+            "bound_service_account_namespaces": ["cert-manager"],
+            "audience": "openbao",
+            "token_policies": [role],
+            "token_no_default_policy": True,
+            "token_ttl": "10m",
+            "token_max_ttl": "20m",
+        })
+        print("Configured the cert-manager DNS-01 reader without modifying KV data")
+        return
 
     if action == "discord":
         credentials = json.loads(sys.stdin.readline())

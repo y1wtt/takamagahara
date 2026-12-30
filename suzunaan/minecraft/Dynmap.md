@@ -15,7 +15,7 @@ interface GigaEthernet0.1
 exit
 ```
 
-cert-manager が Let's Encrypt の DNS-01 で発行・更新する。事前に cert-manager 名前空間の Secret `cloudflare-minecraft-dns01` にキー `token` を用意する。必要な権限は y1wtt.net ゾーンの Zone Read と DNS Edit。値は Git に保存しない。`kubectl -n minecraft get certificate dynmap` で Ready を確認する。TCP 80 と 8123 の転送は不要。外部回線でページと地図を確認してから IX2215 で `write memory` を実行する。
+cert-manager が Let's Encrypt の DNS-01 で発行・更新する。cert-manager 名前空間の Secret `cloudflare-minecraft-dns01` は [OpenBao と External Secrets](../openbao/README.md) が DDNS と共通の保存先から自動同期する。必要な権限は y1wtt.net ゾーンの Zone Read と DNS Edit。値は Git に保存しない。`kubectl -n minecraft get certificate dynmap` で Ready を確認する。TCP 80 と 8123 の転送は不要。外部回線でページと地図を確認してから IX2215 で `write memory` を実行する。
 
 別ドメインを追加するときは `ingressClassName: public` と明示的な host、対応する TLS Secret を指定する。別の名前空間を公開する場合は public-ingress.yaml の監視対象と public-ingress-routes の RoleBinding を追加する。letsencrypt-minecraft の DNS-01 対象は minecraft.y1wtt.net に限定している。
 
