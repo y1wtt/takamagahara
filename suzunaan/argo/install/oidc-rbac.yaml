@@ -3,6 +3,8 @@ kind: ConfigMap
 metadata:
   name: argocd-rbac-cm
 data:
-  policy.default: role:readonly
+  policy.default: role:authenticated
+  scopes: '[groups]'
   policy.csv: |
-    g, 8663dbc5-022b-4b60-860d-bfbb71833437, role:admin
+    g, suzunaan:admins, role:admin
+    g, suzunaan:viewers, role:readonly

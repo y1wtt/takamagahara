@@ -36,8 +36,8 @@ def resource(api, kind, namespace, name, payload):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord", "certmanagerdns01"}:
-        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord|certmanagerdns01")
+    if len(sys.argv) != 2 or sys.argv[1] not in {"import", "apply", "manifests", "verify", "discord", "certmanagerdns01", "rbac"}:
+        sys.exit("Usage: migrate.py import|apply|manifests|verify|discord|certmanagerdns01|rbac")
     action = sys.argv[1]
     token = sys.stdin.readline().strip()
     if not token:
@@ -81,6 +81,29 @@ path "auth/token/revoke-self" {{ capabilities = ["update"] }}'''
             "token_max_ttl": "20m",
         })
         print("Configured the cert-manager DNS-01 reader without modifying KV data")
+        return
+
+    if action == "rbac":
+        admins = json.loads(get("ory", "configmap", "ory-membership")["data"]["groups.json"])["admins"]
+        if not admins:
+            sys.exit("No Ory administrators")
+        path = "suzunaan/data/harbor/harbor-secrets"
+        current = bao(path)["data"]
+        data = current["data"]
+        config = json.loads(data["oidc-config"])
+        if config["oidc_client_id"] != "harbor" or config["oidc_endpoint"].rstrip("/") != "https://oidc.suzunaan.internal":
+            sys.exit("Unexpected Harbor issuer or client")
+        target = {"oidc_groups_claim": "groups", "oidc_admin_group": "suzunaan:admins"}
+        if not target.items() <= config.items():
+            if config["oidc_groups_claim"] != "sub" or config["oidc_admin_group"] not in admins:
+                sys.exit("Unexpected Harbor administrator mapping")
+            config.update(target)
+            data["oidc-config"] = json.dumps(config)
+            bao(path, {"options": {"cas": current["metadata"]["version"]}, "data": data})
+        saved = json.loads(bao(path)["data"]["data"]["oidc-config"])
+        if not target.items() <= saved.items():
+            sys.exit("Harbor mapping verification failed")
+        print("Harbor group mapping verified in OpenBao")
         return
 
     if action == "discord":

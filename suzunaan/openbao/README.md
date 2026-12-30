@@ -4,7 +4,7 @@ OpenBao は `openbao` 名前空間で稼働し、Ceph の PVC に Raft データ
 
 LAN 内の管理 UI は `https://openbao.suzunaan.internal/` から開く。Cilium Ingress は TLS を OpenBao にパススルーし、OpenBao は Suzunaan CA の証明書を自動で再読み込みする。
 
-UI のログイン方法で **OIDC** を選ぶと Suzunaan の Ory で認証できる。`suzunaan-admin` ロールは Argo CD と Ceph の既存管理者に限定され、OpenBao の `suzunaan` にあるアプリ用 Secret の閲覧と更新を許可する。
+UI のログイン方法で **OIDC** を選ぶと Suzunaan の Ory で認証できる。`suzunaan-admin` ロールは Ory の `suzunaan:admins` グループに限定され、OpenBao の `suzunaan` にあるアプリ用 Secret の閲覧と更新を許可する。
 
 ## アンシール
 

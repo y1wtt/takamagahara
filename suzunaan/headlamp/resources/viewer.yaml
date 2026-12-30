@@ -15,7 +15,7 @@ roleRef:
   name: view
 subjects:
   - kind: Group
-    name: ory:headlamp-viewers
+    name: ory:suzunaan:viewers
     apiGroup: rbac.authorization.k8s.io
   - kind: ServiceAccount
     name: headlamp-viewer
@@ -46,7 +46,7 @@ roleRef:
   name: suzunaan-headlamp-node-reader
 subjects:
   - kind: Group
-    name: ory:headlamp-viewers
+    name: ory:suzunaan:viewers
     apiGroup: rbac.authorization.k8s.io
   - kind: ServiceAccount
     name: headlamp-viewer

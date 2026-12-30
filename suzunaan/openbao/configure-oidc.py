@@ -51,13 +51,9 @@ def main():
     def hydra(path, **kwargs):
         return endpoint("http://127.0.0.1:18445", path, **kwargs)
 
-    containers = get("ory", "deployment", "login")["spec"]["template"]["spec"]["containers"]
-    subject = next(env["value"] for c in containers if c["name"] == "ceph-consent"
-                   for env in c["env"] if env["name"] == "CEPH_ADMIN_SUBJECT")
-    policy_csv = get("argocd", "configmap", "argocd-rbac-cm")["data"]["policy.csv"]
-    admins = [tuple(field.strip() for field in line.split(",")) for line in policy_csv.splitlines()]
-    if ("g", subject, "role:admin") not in admins:
-        sys.exit("Ceph and Argo CD administrator subjects differ")
+    membership = json.loads(get("ory", "configmap", "ory-membership")["data"]["groups.json"])
+    if not membership.get("admins"):
+        sys.exit("Ory has no administrators")
 
     existing_client = hydra(CLIENT_PATH, absent_ok=True)
     stored = bao(SECRET_PATH, absent_ok=True)
@@ -99,7 +95,7 @@ path "suzunaan/data/openbao/ory-oidc" { capabilities = ["deny"] }
     bao(f"auth/oidc/role/{ROLE}", method="POST", body={
         "role_type": "oidc",
         "user_claim": "sub",
-        "bound_claims": {"sub": subject},
+        "bound_claims": {"groups": "suzunaan:admins"},
         "bound_audiences": [CLIENT_ID],
         "allowed_redirect_uris": [CALLBACK],
         "token_policies": [ROLE],
@@ -122,7 +118,7 @@ path "suzunaan/data/openbao/ory-oidc" { capabilities = ["deny"] }
     assert parameters["client_id"] == [CLIENT_ID] and parameters["redirect_uri"] == [CALLBACK]
 
     bao("sys/auth/oidc/tune", method="POST", body={"listing_visibility": "unauth"})
-    print("Ory OIDC is enabled for the existing Suzunaan administrator")
+    print("Ory OIDC is enabled for suzunaan:admins")
 
 
 if __name__ == "__main__":
